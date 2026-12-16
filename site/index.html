@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#101329">
+  <meta name="theme-color" content="#0c1a18">
   <title>genv — GitHub variables and secrets to .env</title>
   <meta name="description" content="Generate a .env file from GitHub variables and secrets. Try genv in your browser and copy a workflow for your repository.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='%2385ffd1'>   <path d='M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z'/> </svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='%23bcf68a'>   <path d='M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z'/> </svg>">
   <script>
     try {
       if (localStorage.getItem("genv_mode") === "light") document.documentElement.dataset.mode = "light";
@@ -16,42 +16,42 @@
     * { box-sizing: border-box }
     :root {
       color-scheme: dark;
-      --base: #0c0f1d;
-      --panel: #15192d;
-      --screen: #101426;
-      --line: #2d334c;
-      --hover: #242a43;
-      --ink: #f1f3ff;
-      --soft: #b7c0db;
-      --muted: #99a5c3;
-      --green: #75f6c3;
-      --gold: #ffc98c;
-      --purple: #c4aeff;
-      --blue: #90cdff;
-      --danger: #ff9aab;
+      --base: #0a1211;
+      --panel: #15211f;
+      --screen: #101917;
+      --line: #2b3c37;
+      --hover: #20342f;
+      --ink: #f7f5e9;
+      --soft: #c4d2c9;
+      --muted: #9bafa5;
+      --green: #bcf68a;
+      --gold: #ffcf75;
+      --copper: #ffab73;
+      --aqua: #70ddca;
+      --danger: #ff8165;
       --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
       font: 16px/1.5 system-ui, sans-serif;
       scroll-padding-top: 20px;
     }
     :root[data-mode="light"] {
       color-scheme: light;
-      --base: #f3f4fc;
+      --base: #f4f3e9;
       --panel: white;
-      --screen: #f8f9ff;
-      --line: #d7dcec;
-      --hover: #ebeffc;
-      --ink: #191c35;
-      --soft: #404b69;
-      --muted: #56617d;
-      --green: #007557;
-      --gold: #994902;
-      --purple: #6642b5;
-      --blue: #115c9f;
-      --danger: #b12544;
+      --screen: #f7f8f1;
+      --line: #d8ded1;
+      --hover: #e6eee0;
+      --ink: #17291f;
+      --soft: #42584b;
+      --muted: #526a5c;
+      --green: #237141;
+      --gold: #905200;
+      --copper: #a8461c;
+      --aqua: #006957;
+      --danger: #bd3725;
     }
     body { margin: 0; background: var(--base); color: var(--ink) }
     h1, h2, h3, h4, p, pre, ul { margin: 0 }
-    :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px }
+    :focus-visible { outline: 3px solid var(--aqua); outline-offset: 3px }
     button, summary, a { color: inherit; cursor: pointer; touch-action: manipulation }
     button, summary, a, nav, h2, h3, h4, .bar, .actions, .tag, .live { display: flex; align-items: center; gap: .55rem }
     button, summary { border: 0; font: 600 .875rem/1.25 system-ui, sans-serif }
@@ -76,12 +76,12 @@
     }
     .wrap { width: min(1120px, 88%); margin-inline: auto }
     .bar { justify-content: space-between }
-    header, .hero { background: #101329; color: #fff; --green: #75f6c3; --hover: #272d49; --ink: #fff }
+    header, .hero { background: #0c1a18; color: #fff; --green: #bcf68a; --hover: #263c32; --ink: #fff }
     header { border-bottom: 1px solid #ffffff14 }
     header .bar { height: 66px }
     .brand { font: 700 19px var(--mono); letter-spacing: -.055em }
-    nav { gap: clamp(16px, 2.5vw, 36px); font-size: .9rem; font-weight: 550; color: #dfe4fa }
-    nav .icon-btn { border: 1px solid #3b415c; color: #eef0ff }
+    nav { gap: clamp(16px, 2.5vw, 36px); font-size: .9rem; font-weight: 550; color: #e7eee1 }
+    nav .icon-btn { border: 1px solid #3b5549; color: #eef2e5 }
     .icon-btn { padding: 8px }
     [data-mode="dark"] #mode_toggle .icon + .icon, [data-mode="light"] #mode_toggle .icon:first-child { display: none }
 
@@ -96,15 +96,15 @@
     }
     .hero .wrap { min-height: clamp(286px, 25.625vw, 387px); display: grid; align-content: center; gap: 22px }
     .tag {
-      color: #a9b5d6; font: bold .76rem var(--mono);
+      color: #acc4b7; font: bold .76rem var(--mono);
       letter-spacing: .12em; text-transform: uppercase; gap: 12px;
     }
     .tag span {
-      color: var(--green); border: 1px solid #75f6c353; border-radius: 5px;
-      padding: 4px 7px; background: #75f6c312; letter-spacing: 0; text-transform: none;
+      color: var(--green); border: 1px solid #bcf68a53; border-radius: 5px;
+      padding: 4px 7px; background: #bcf68a12; letter-spacing: 0; text-transform: none;
     }
-    h1 svg { display: block; width: clamp(220px, 23vw, 351px); height: auto; filter: drop-shadow(0 5px #625d91) }
-    .hero p { font-size: clamp(1.05rem, 1.55vw, 1.35rem); line-height: 1.45; color: #dee1f9; letter-spacing: -.015em }
+    h1 svg { display: block; width: clamp(220px, 23vw, 351px); height: auto; filter: drop-shadow(0 5px #357563) }
+    .hero p { font-size: clamp(1.05rem, 1.55vw, 1.35rem); line-height: 1.45; color: #dfeade; letter-spacing: -.015em }
     .hero code { font-size: 1em; font-weight: bold; line-height: 1 }
     @media (prefers-reduced-motion: no-preference) {
       :root { scroll-behavior: smooth }
@@ -121,18 +121,18 @@
     #play_toggle { color: inherit; background: none; font: inherit; letter-spacing: inherit; padding: 0 }
     #play_toggle .icon:last-child { color: var(--muted); width: 16px; height: 16px }
     #play_toggle[aria-expanded="false"] .icon:last-child { transform: rotate(-90deg) }
-    .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px }
+    .board { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px }
     .panel, dialog {
       background: var(--panel); border: 1px solid var(--line);
       border-radius: 14px; overflow: hidden; box-shadow: 0 5px 16px #0000000a;
     }
     .head { min-height: 59px; padding: 11px 22px; border-bottom: 1px solid var(--line) }
-    .head .icon { color: var(--purple) }
+    .head .icon { color: var(--copper) }
     .head h3 .icon { width: 20px; height: 20px }
     .badge, .live { text-transform: uppercase; font: bold .68rem var(--mono); letter-spacing: .09em }
     .badge { padding: 4px 7px; color: var(--muted); background: var(--screen); border: 1px solid var(--line); border-radius: 5px }
     .live { color: var(--green); margin-right: auto; margin-left: 5px; gap: 6px }
-    .live::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; box-shadow: 0 0 10px #63e3b96b }
+    .live::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; box-shadow: 0 0 10px #96ea656b }
     .result h3 .icon, .group h4 .icon { color: var(--green) }
     .group + .group h4 .icon { color: var(--gold) }
     .group { padding: 17px 22px 4px }
@@ -155,7 +155,7 @@
     #settings { margin-top: 17px; border-top: 1px solid var(--line) }
     summary { padding: 18px 22px; list-style: none; font-size: .95rem }
     summary::-webkit-details-marker { display: none }
-    summary .icon:first-child { color: var(--purple) }
+    summary .icon:first-child { color: var(--copper) }
     summary .icon:last-child { margin-left: auto }
     details[open] > summary .icon:last-child { transform: rotate(180deg) }
     #option_count { color: var(--green); font: .8rem var(--mono) }
@@ -170,27 +170,64 @@
       border-radius: 6px; width: 100%; color: var(--ink); margin-top: 8px; resize: vertical;
     }
     .opt :disabled { display: none }
-    .tip { margin: 0 22px; display: flex; gap: 10px; border-radius: 7px; padding: 13px 15px; font-size: .875rem; background: color-mix(in srgb, var(--purple) 9%, transparent); color: var(--soft) }
-    .tip .icon { color: var(--purple); margin-top: 2px }
-    .tip button { color: var(--purple); padding: 4px 0; text-align: left; background: none }
-    .tip button:hover { text-decoration: underline }
+    .tools { display: flex; align-items: center; gap: 8px }
+    #guide_toggle[aria-pressed="true"] { color: var(--gold); background: color-mix(in srgb, var(--gold) 9%, transparent) }
+    .tip {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 18px 22px;
+      border-top: 1px solid var(--line);
+      color: var(--soft);
+      font-size: .865rem;
+    }
+    #try { padding: 6px; flex: none; color: var(--green) }
+    #try:hover { text-decoration: underline }
+    .tip[data-step="done"] { background: color-mix(in srgb, var(--green) 6%, transparent) }
+    #trace {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      overflow: visible;
+    }
+    #marks { fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round }
+    @media (prefers-reduced-motion: no-preference) {
+      #marks path { stroke-dasharray: 1; animation: sketch .58s var(--delay) ease-out both }
+      @keyframes sketch { from { stroke-dashoffset: 1 } to { stroke-dashoffset: 0 } }
+    }
+    @media (max-width: 500px) {
+      #guide_toggle span { display: none }
+      .tools { gap: 2px }
+      .tip { padding: 14px 36px 14px 14px; gap: 8px; flex-direction: column; align-items: flex-start }
+      #try { margin-left: 4px }
+      #output .line {
+        position: relative; width: 100%; padding-left: calc(2ch + 12px);
+        white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top;
+      }
+      #output .line::before { position: absolute; left: 0 }
+    }
     .safety { color: var(--muted); margin: 15px 22px 18px; font-size: .815rem }
 
+    @media (max-width: 360px) {
+      .reset span { display: none }
+    }
     .outputs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
     .out { padding: 18px 20px; background: var(--screen); overflow: auto; font-size: .875rem; line-height: 1.8; max-height: 34rem; tab-size: 2 }
     .out .line { display: inline-block; min-width: 100% }
     .line::before { display: inline-block; content: attr(data-line); width: 2ch; margin-right: 20px; text-align: right; color: var(--muted); opacity: .72; user-select: none }
     .hl-key { color: var(--green) }
     .hl-str { color: var(--gold) }
-    .hl-expr { color: var(--purple) }
+    .hl-expr { color: var(--copper) }
     .hl-dim, .hl-comment, .hl-punct { color: var(--muted) }
-    #yaml .hl-key { color: var(--blue) }
+    #yaml .hl-key { color: var(--aqua) }
     #error, #dlg_err { color: var(--danger); overflow-wrap: anywhere; font-size: .9rem }
     #error:not(:empty) { padding: 18px 22px }
     #notice { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--base); padding: 10px 18px; border-radius: 8px }
     #notice:empty { display: none }
     dialog { width: min(420px, 94vw); color: var(--ink); padding: 25px; overflow: auto }
-    dialog::backdrop { background: #07081ac9 }
+    dialog::backdrop { background: #070f0bc9 }
     dialog h3 { font-size: 1.2rem }
     dialog label { display: block; margin-top: 18px; font-size: .9rem }
     dialog .actions { margin-top: 18px; justify-content: flex-end }
@@ -204,7 +241,7 @@
     .docs h3 { color: var(--ink); font-size: 1.2rem }
     .docs h3:not(:first-child) { margin-top: 2rem }
     ol { padding-left: 1.35rem }
-    ol li::marker { color: var(--purple); font-family: var(--mono) }
+    ol li::marker { color: var(--copper); font-family: var(--mono) }
     #reference { margin-top: 28px; border-top: 1px solid var(--line) }
     #reference summary { padding: 18px 0 4px; background: none; color: var(--ink) }
     .spec-wrap { overflow-x: auto; margin-top: 20px }
@@ -219,7 +256,7 @@
       .wrap { width: 93% }
       .hero::before { background-position: 58% center; mask-image: linear-gradient(90deg, #0003 20%, black 47%) }
       .group { padding-inline: 16px }
-      .tip, .safety { margin-inline: 16px }
+      .safety { margin-inline: 16px }
       .head, summary { padding-inline: 16px }
       .out { font-size: .8rem; padding-inline: 12px }
       .line::before { margin-right: 12px }
@@ -290,7 +327,7 @@
   <header>
     <div class="wrap bar">
       <a class="brand" href="https://kindkitchen.github.io/hello-world/">
-        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="#85ffd1">   <path d="M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z"/> </svg> kindkitchen
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="#bcf68a">   <path d="M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z"/> </svg> kindkitchen
       </a>
       <nav aria-label="Main">
         <a href="#playground">Playground</a>
@@ -306,8 +343,8 @@
       <div class="wrap">
         <div class="tag">GitHub Action <span id="version">v1.0.1</span></div>
         <h1 aria-label="genv"><svg viewBox="0 0 39 7" width="273" height="49" aria-hidden="true" shape-rendering="crispEdges">
-          <path fill="#fffdf3" d="M1 0h6v1h-6zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h2v1h-2zM5 3h2v1h-2zM1 4h6v1h-6zM5 5h2v1h-2zM1 6h5v1h-5zM9 0h5v1h-5zM8 1h2v1h-2zM13 1h2v1h-2zM8 2h7v1h-7zM8 3h2v1h-2zM9 4h5v1h-5zM16 0h6v1h-6zM16 1h2v1h-2zM21 1h2v1h-2zM16 2h2v1h-2zM21 2h2v1h-2zM16 3h2v1h-2zM21 3h2v1h-2zM16 4h2v1h-2zM21 4h2v1h-2zM24 0h2v1h-2zM29 0h2v1h-2zM24 1h2v1h-2zM29 1h2v1h-2zM24 2h2v1h-2zM29 2h2v1h-2zM25 3h2v1h-2zM28 3h2v1h-2zM26 4h3v1h-3z"/>
-          <path class="cursor" fill="#7effcb" d="M33 4h6v1h-6z"/>
+          <path fill="#fffae9" d="M1 0h6v1h-6zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h2v1h-2zM5 3h2v1h-2zM1 4h6v1h-6zM5 5h2v1h-2zM1 6h5v1h-5zM9 0h5v1h-5zM8 1h2v1h-2zM13 1h2v1h-2zM8 2h7v1h-7zM8 3h2v1h-2zM9 4h5v1h-5zM16 0h6v1h-6zM16 1h2v1h-2zM21 1h2v1h-2zM16 2h2v1h-2zM21 2h2v1h-2zM16 3h2v1h-2zM21 3h2v1h-2zM16 4h2v1h-2zM21 4h2v1h-2zM24 0h2v1h-2zM29 0h2v1h-2zM24 1h2v1h-2zM29 1h2v1h-2zM24 2h2v1h-2zM29 2h2v1h-2zM25 3h2v1h-2zM28 3h2v1h-2zM26 4h3v1h-3z"/>
+          <path class="cursor" fill="#bcf68a" d="M33 4h6v1h-6z"/>
         </svg></h1>
         <p>Turn GitHub variables and secrets<br>into a single <code>.env</code> file.</p>
       </div>
@@ -316,7 +353,10 @@
     <section class="wrap" id="playground" aria-labelledby="play-h">
       <div class="bar heading">
         <h2 id="play-h"><button type="button" id="play_toggle" aria-controls="board" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Playground<svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button></h2>
-        <button class="reset" type="button" id="reset"><svg class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>Reset demo</button>
+        <div class="tools" id="tools">
+          <button type="button" id="guide_toggle" title="Toggle guide" aria-label="Show CONFIG guide" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#star"/></svg><span>Guide</span></button>
+          <button class="reset" type="button" id="reset" aria-label="Reset demo" title="Reset demo"><svg class="icon" aria-hidden="true"><use href="#reset-icon"/></svg><span>Reset demo</span></button>
+        </div>
       </div>
       <noscript>Enable JavaScript to try the playground. The documentation is below.</noscript>
       <div class="board" id="board">
@@ -343,10 +383,6 @@
             <summary><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>Action options <span id="option_count"></span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
             <div id="opts"></div>
           </details>
-          <div class="tip" id="guide">
-            <svg class="icon" aria-hidden="true"><use href="#star"/></svg>
-            <div><p id="tip"></p><button id="try" type="button"></button></div>
-          </div>
           <p class="safety">Use sample values only. The preview shows secrets in plain text.</p>
         </section>
 
@@ -359,6 +395,10 @@
             </div>
             <div id="error" role="alert"></div>
             <pre id="output" class="out" tabindex="0" aria-label="Resolved environment"></pre>
+            <div class="tip" id="guide" hidden>
+              <p id="tip" role="status"></p>
+              <button id="try" type="button"></button>
+            </div>
           </section>
           <section class="panel" aria-labelledby="workflow-h">
             <div class="bar head">
@@ -369,6 +409,16 @@
           </section>
           <div id="notice" role="status"></div>
         </div>
+        <svg id="trace" aria-hidden="true" focusable="false">
+          <defs>
+            <linearGradient id="success">
+              <stop stop-color="var(--green)"/>
+              <stop offset=".5" stop-color="var(--aqua)"/>
+              <stop offset="1" stop-color="var(--gold)"/>
+            </linearGradient>
+          </defs>
+          <g id="marks"></g>
+        </svg>
       </div>
     </section>
 
@@ -401,7 +451,7 @@
           for readers that use the last value of a repeated key. The file itself can contain duplicates.</p>
         <ol>
           <li><b>Variable blocks.</b> Inline the contents of variables matching <code>content_from_vars_include_pattern</code>.</li>
-          <li><b>Variables.</b> Append matching key-value pairs. Exclude block names here to avoid writing them twice.</li>
+          <li><b>Variables.</b> Append matching key-value pairs. Reading a block does not remove its key. To keep the lines inside <code>CONFIG</code> without the original <code>CONFIG=…</code> entry, set both <code>content_from_vars_include_pattern</code> and <code>vars_exclude_pattern</code> to <code>^CONFIG$</code>.</li>
           <li><b>Secret blocks.</b> Inline values selected by <code>content_from_secrets_include_pattern</code>.</li>
           <li><b>Secrets.</b> Append matching secret pairs. For pairs, an exclude pattern always wins over an include pattern.</li>
           <li><b>Literal content.</b> Append <code>dotenv_content</code> last.</li>
@@ -607,9 +657,7 @@ function genv(sources) {
     if (/^\s*#/.test(line)) return HL.comment(line);
     const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)(=)([\s\S]*)$/);
     if (!m) return esc(line);
-    const v = m[3];
-    const vh = /^(".*"|'.*')$/.test(v) ? HL.str(v) : HL.str(v);
-    return HL.key(m[1]) + HL.punct(m[2]) + vh;
+    return HL.key(m[1]) + HL.punct(m[2]) + HL.str(m[3]);
   }
 
   // Keep the copied workflow independent of the demo values.
@@ -636,7 +684,7 @@ function genv(sources) {
 
   function show_lines(id, lines) {
     $(id).innerHTML = lines.map((line, i) =>
-      '<span class="line" data-line="' + (i + 1) + '">' + line + '</span>'
+      '<span class="line" data-line="' + (i + 1) + '"><span class="entry">' + line + '</span></span>'
     ).join("\n");
   }
 
@@ -644,7 +692,7 @@ function genv(sources) {
     const rows = kind === "vars" ? vars : secrets;
     $(kind + "_list").innerHTML = rows.map(({name, value}, i) => {
       const field = kind === "secrets" ? "••••••••" : esc(value);
-      return `<li class="row"><code>${esc(name)}</code><span class="value">${field}</span>
+      return `<li class="row" data-name="${name}"><code>${esc(name)}</code><span class="value"><span>${field}</span></span>
         <div class="actions">
           <button type="button" class="icon-btn" data-edit="${kind}:${i}" aria-label="Edit ${name}"><svg class="icon" aria-hidden="true"><use href="#edit"/></svg></button>
           <button type="button" class="icon-btn" data-del="${kind}:${i}" aria-label="Remove ${name}"><svg class="icon" aria-hidden="true"><use href="#remove"/></svg></button>
@@ -652,30 +700,164 @@ function genv(sources) {
     }).join("") || '<li class="empty">No entries yet</li>';
   }
 
-  function guide() {
-    const inline = "content_from_vars_include_pattern";
-    const exclude = "vars_exclude_pattern";
-    const is_sample = vars.some(row => row.name === "CONFIG" && row.value.includes("\n"));
-    const expanded = opt_on(inline) && opt_val(inline) === "^CONFIG$";
-    $("guide").hidden = !is_sample || (opt_on(inline) && !expanded) || (expanded && opt_on(exclude));
-    $("tip").textContent = expanded
-      ? "Now remove the original CONFIG entry and keep its two lines."
-      : "CONFIG holds a whole block. Try splitting it into separate keys.";
-    $("try").textContent = expanded ? "Exclude CONFIG →" : "Expand CONFIG →";
-    $("try").onclick = () => {
-      const key = expanded ? exclude : inline;
-      $("chk_" + key).checked = true;
-      $("opt_" + key).value = "^CONFIG$";
-      render();
-      if ($("guide").hidden) $("settings").querySelector("summary").focus({preventScroll: true});
-    };
+  // A block match and a normal key match are independent in the action.
+  const block_key = "content_from_vars_include_pattern";
+  const exclude_key = "vars_exclude_pattern";
+  const sample = "DB=postgres\nDB_PORT=5432";
+  const steps = {
+    expand: {
+      text: "CONFIG is one string. Expand it into DB and DB_PORT.",
+      button: "Expand CONFIG", option: block_key
+    },
+    exclude: {
+      text: "CONFIG still matches the variable filter. Exclude it to keep just DB and DB_PORT.",
+      button: "Exclude CONFIG", option: exclude_key
+    },
+    done: {
+      text: "DB and DB_PORT stay. The CONFIG entry is gone.",
+      button: "Finish"
+    }
+  };
+
+  function guide_step(env) {
+    if (!env || !vars.some(row => row.name === "CONFIG" && row.value === sample)) return;
+    if (secrets.some(row => row.name === "CONFIG") || "CONFIG" in parse(opt_val("dotenv_content"))) return;
+    const values = parse(env);
+    const expanded = opt_val(block_key) && new RegExp(opt_val(block_key)).test("CONFIG");
+    if (!expanded) return values.CONFIG === sample ? "expand" : null;
+    if (values.DB !== "postgres" || values.DB_PORT !== "5432") return;
+    if (!("CONFIG" in values)) return "done";
+    if (values.CONFIG === sample) return "exclude";
   }
+
+  function update_guide(env) {
+    const step = guide_step(env);
+    const enabled = $("guide_toggle").getAttribute("aria-pressed") === "true";
+    $("guide_toggle").disabled = !step;
+    $("guide").hidden = !enabled || !step;
+    if (step) {
+      $("guide").dataset.step = step;
+      $("tip").textContent = steps[step].text;
+      $("try").textContent = steps[step].button;
+    }
+    draw_guide();
+  }
+
+  $("guide_toggle").addEventListener("click", () => {
+    const toggle = $("guide_toggle");
+    toggle.setAttribute("aria-pressed", String(toggle.getAttribute("aria-pressed") !== "true"));
+    render();
+  });
+
+  $("try").addEventListener("click", () => {
+    const key = steps[$("guide").dataset.step].option;
+    if (!key) {
+      $("guide_toggle").click();
+      $("guide_toggle").focus({preventScroll: true});
+      return;
+    }
+    // Preserve custom patterns that already match other names.
+    const existing = opt_on(key) && opt_val(key);
+    $("opt_" + key).value = existing ? existing + "|^CONFIG$" : "^CONFIG$";
+    $("chk_" + key).checked = true;
+    render();
+    $("guide").scrollIntoView({block: "nearest"});
+  });
+
+  // Draw over the actual text, never inside the code the visitor copies.
+  function draw_guide() {
+    const marks = $("marks");
+    const board = $("board").getBoundingClientRect();
+    if ($("guide").hidden || !board.width) {
+      marks.replaceChildren();
+      return;
+    }
+    const step = $("guide").dataset.step;
+    const strokes = [];
+    function stroke(d, color) {
+      strokes.push(`<path d="${d}" pathLength="1" stroke="${color}" style="--delay:${strokes.length * 240}ms"></path>`);
+    }
+
+    // Work in board coordinates. A scrolled code pane may clip a target.
+    function bounds(...nodes) {
+      if (nodes.some(node => !node)) return;
+      const boxes = nodes.map(node => node.getBoundingClientRect());
+      const pane = nodes[0].closest("pre")?.getBoundingClientRect() ?? board;
+      const left = Math.max(pane.left + 10, Math.min(...boxes.map(b => b.left))) - board.left;
+      const right = Math.min(pane.right - 10, Math.max(...boxes.map(b => b.right))) - board.left;
+      const top = Math.min(...boxes.map(b => b.top)) - board.top;
+      const bottom = Math.max(...boxes.map(b => b.bottom)) - board.top;
+      if (left >= right || top < pane.top - board.top || bottom > pane.bottom - board.top) return;
+      return {left, right, top, bottom, x: (left + right) / 2, y: (top + bottom) / 2};
+    }
+
+    function oval(box, color, pad = 7) {
+      if (!box) return;
+      const {x, y} = box;
+      const l = box.left - pad, r = box.right + pad, t = box.top - 4, b = box.bottom + 4;
+      const k = Math.min(13, (r - l) / 3);
+      stroke(`M${x + 6} ${t + 1} C${l + k} ${t - 2} ${l - 2} ${t} ${l} ${y}
+        S${l + k} ${b + 2} ${x} ${b} C${r - k} ${b} ${r + 1} ${b + 1} ${r} ${y - 1}
+        S${r - k} ${t - 2} ${x - 6} ${t}`, color);
+    }
+
+    const find_key = (pane, key) =>
+      [...$(pane).querySelectorAll(".hl-key")].find(node => node.textContent === key);
+    const input = $("vars_list").querySelector('[data-name="CONFIG"]');
+    const source = bounds(input.querySelector("code"), input.querySelector(".value span"));
+    const entry = name => find_key("output", name)?.parentElement;
+    const original = bounds(entry("CONFIG"));
+    const action = bounds($("try"));
+    const gold = "var(--gold)", green = "var(--green)";
+    const target = step === "expand" ? original : bounds(entry("DB"), entry("DB_PORT"));
+    if (source && target) {
+      oval(source, gold, 10);
+      // Route the arrow between the edit controls and through the column gap.
+      const edge = $("output").getBoundingClientRect().left - board.left;
+      if (edge > source.right) {
+        const row = input.getBoundingClientRect().top - board.top;
+        const x = source.right + 12, end = edge + 13, y = target.y;
+        stroke(`M${x} ${source.y} C${x + 54} ${row - 6} ${edge - 140} ${row + 2} ${edge - 35} ${row}
+          C${edge + 12} ${row} ${edge - 37} ${y} ${end} ${y}
+          m-10 -6 l10 6 -11 5`, gold);
+      }
+    }
+    if (step !== "expand") {
+      oval(target, "url(#success)", 9);
+      const filter_key = opt_on(exclude_key) ? exclude_key : "vars_include_pattern";
+      const rule = find_key("yaml", step === "exclude" ? block_key : filter_key);
+      oval(bounds(rule, rule?.nextElementSibling), "url(#success)");
+    }
+    if (original) {
+      const {left, right, bottom, y} = original;
+      stroke(`M${left - 2} ${bottom + 1} Q${original.x} ${bottom + 5} ${right + 2} ${bottom}`, "var(--danger)");
+      if (action && action.right > right + 24) {
+        const end = Math.max(action.x, right + 24);
+        stroke(`M${right + 10} ${y} Q${end + 12} ${y - 5} ${end} ${action.top - 10}
+          m-6 -11 l6 11 7 -10`, green);
+      } else if (action && action.right < right - 30) {
+        // On phones, follow the free margin instead of crossing the hint.
+        const edge = board.width - 17;
+        stroke(`M${right} ${bottom + 6} C${edge + 5} ${bottom + 24} ${edge} ${action.y - 36} ${edge} ${action.y - 18}
+          Q${edge} ${action.y} ${edge - 27} ${action.y} H${action.right + 14}
+          m10 -6 l-10 6 11 5`, green);
+      }
+      oval(action, green);
+      if ($("settings").open) oval(bounds($("chk_" + steps[step].option)), green, 4);
+    }
+    const drawing = strokes.join("");
+    if (drawing !== marks.innerHTML) marks.innerHTML = drawing;
+  }
+
+  const observer = new ResizeObserver(draw_guide);
+  for (const id of ["board", "config", "output", "yaml", "guide"]) observer.observe($(id));
+  for (const id of ["output", "yaml"]) $(id).addEventListener("scroll", draw_guide);
+  $("settings").addEventListener("toggle", draw_guide);
 
   function render() {
     const active = OPTIONS.filter(o => opt_on(o.key));
     $("option_count").textContent = active.length ? active.length + " active" : "";
     for (const {key} of OPTIONS) $("opt_" + key).disabled = !opt_on(key);
-    guide();
     let env = "";
     let error = "";
     try {
@@ -686,6 +868,7 @@ function genv(sources) {
     $("live").hidden = !!error;
     show_lines("output", env ? env.trimEnd().split("\n").map(hl_dotenv_line) : [HL.dim("(empty)")]);
     show_lines("yaml", build_yaml());
+    update_guide(env);
     for (const button of document.querySelectorAll("[data-copy]")) {
       button.disabled = !!error || (button.dataset.copy === "output" && !env);
     }
@@ -701,12 +884,13 @@ function genv(sources) {
   $("opts").addEventListener("input", render);
 
   function reset_demo() {
-    vars.splice(0, vars.length, { name: "PORT", value: "3000" }, { name: "CONFIG", value: "DB=postgres\nDB_PORT=5432" });
+    vars.splice(0, vars.length, { name: "PORT", value: "3000" }, { name: "CONFIG", value: sample });
     secrets.splice(0, secrets.length, { name: "API_KEY", value: "demo_key_42" });
     for (const {key, init, def} of OPTIONS) {
       $("chk_" + key).checked = false;
       $("opt_" + key).value = init ?? def;
     }
+    $("guide_toggle").setAttribute("aria-pressed", "true");
     $("settings").open = false;
     render_list("vars");
     render_list("secrets");
@@ -792,7 +976,7 @@ function genv(sources) {
   function toggle_playground(open) {
     $("play_toggle").setAttribute("aria-expanded", String(open));
     $("board").hidden = !open;
-    $("reset").hidden = !open;
+    $("tools").hidden = !open;
   }
   $("play_toggle").addEventListener("click", () => toggle_playground($("board").hidden));
   document.querySelector('a[href="#playground"]').addEventListener("click", () => toggle_playground(true));

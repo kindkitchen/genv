@@ -27,7 +27,14 @@ export const fixtures: Fixture[] = [
     },
   },
   {
-    name: "content_from_vars inlines a multiline value",
+    name: "reading CONFIG as a block also writes its normal key by default",
+    inputs: {
+      vars_obj: '{"CONFIG":"DB=postgres\\nDB_PORT=5432"}',
+      content_from_vars_include_pattern: "^CONFIG$",
+    },
+  },
+  {
+    name: "excluding CONFIG keeps the expanded lines without the normal key",
     inputs: {
       vars_obj: '{"CONFIG":"A=1\\nB=2","NAME":"app"}',
       content_from_vars_include_pattern: "^CONFIG$",
