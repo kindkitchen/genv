@@ -1,734 +1,583 @@
-<!DOCTYPE html>
-<html lang="en">
+<!doctype html>
+<html lang="en" data-mode="dark">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="color-scheme" content="light dark" />
-  <title>genv — generate dotenv from GitHub vars and secrets</title>
-  <meta name="description" content="genv is a GitHub Action that computes a dotenv file from your repository vars and secrets following a flexible merge strategy. Try it live." />
-  <!-- Single static file by design: no build step, no node_modules. The
-       playground reuses the published engine (jsr:@kindkitchen/genv) in-browser
-       via esm.sh. Visual direction: 8-bit pixel (Press Start 2P headings +
-       VT323 body, hard borders + offset shadows, sharp corners). A single
-       monochrome palette with light and dark variants, toggled top-right
-       (data-mode on <html>, persisted). The yaml/.env highlighting and the
-       hand-drawn guide marks always carry color. -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101329">
+  <title>genv — GitHub variables and secrets to .env</title>
+  <meta name="description" content="Generate a .env file from GitHub variables and secrets. Try genv in your browser and copy a workflow for your repository.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='%2385ffd1'>   <path d='M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z'/> </svg>">
+  <script>
+    try {
+      if (localStorage.getItem("genv_mode") === "light") document.documentElement.dataset.mode = "light";
+    } catch { /* Storage is optional. */ }
+  </script>
   <style>
+    * { box-sizing: border-box }
     :root {
-      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
-      --font-head: "Press Start 2P", var(--sans);
-      --font-body: "VT323", var(--mono);
-      /* bright syntax palette — default; correct on every dark .out screen */
-      --hl-key: #79c0ff; --hl-str: #7ee787; --hl-expr: #ffa657;
-      --hl-punct: #8b949e; --hl-comment: #8b949e; --hl-dim: #8b949e;
-    }
-
-    /* ===== single monochrome palette, light + dark. data-mode on <html>
-       selects the variant (set by the top-right toggle and an early inline
-       script; persisted in localStorage). ===== */
-
-    /* monochrome light — also the no-attribute default */
-    :root {
-      color-scheme: light;
-      --bg: #ffffff; --panel: #fafafa; --field: #ffffff;
-      --ink: #1a1a1a; --muted: #6b6b6b; --line: #e2e2e2; --line-strong: #c9c9c9;
-      --edge: #1a1a1a; --screen: #1a1a1a; --screen-ink: #f2f2f2;
-      --accent: #1a1a1a; --on-accent: #ffffff; --grid: transparent;
-      --head-ink: var(--ink); --head-shadow: none;
-      --pill-bg: transparent; --pill-ink: var(--ink);
-    }
-    :root[data-mode="dark"] {
       color-scheme: dark;
-      --bg: #161616; --panel: #1e1e1e; --field: #161616;
-      --ink: #ededed; --muted: #9a9a9a; --line: #333333; --line-strong: #444444;
-      --edge: #ededed; --screen: #ededed; --screen-ink: #161616;
-      --accent: #ededed; --on-accent: #161616;
-      /* light .out screen -> dark syntax palette */
-      --hl-key: #0550ae; --hl-str: #0a7c2f; --hl-expr: #953800;
-      --hl-punct: #6e7781; --hl-comment: #6e7781; --hl-dim: #6e7781;
+      --base: #0c0f1d;
+      --panel: #15192d;
+      --screen: #101426;
+      --line: #2d334c;
+      --hover: #242a43;
+      --ink: #f1f3ff;
+      --soft: #b7c0db;
+      --muted: #99a5c3;
+      --green: #75f6c3;
+      --gold: #ffc98c;
+      --purple: #c4aeff;
+      --blue: #90cdff;
+      --danger: #ff9aab;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+      font: 16px/1.5 system-ui, sans-serif;
+      scroll-padding-top: 20px;
     }
-    * { box-sizing: border-box; }
-    body {
-      margin: 0; background: var(--bg); color: var(--ink);
-      font-family: var(--sans); font-size: 1rem; line-height: 1.55;
-      -webkit-font-smoothing: antialiased;
+    :root[data-mode="light"] {
+      color-scheme: light;
+      --base: #f3f4fc;
+      --panel: white;
+      --screen: #f8f9ff;
+      --line: #d7dcec;
+      --hover: #ebeffc;
+      --ink: #191c35;
+      --soft: #404b69;
+      --muted: #56617d;
+      --green: #007557;
+      --gold: #994902;
+      --purple: #6642b5;
+      --blue: #115c9f;
+      --danger: #b12544;
     }
-    .wrap {
-      max-width: 64rem; margin-inline: auto; padding: 1.5rem 1.25rem 5rem;
-      padding-right: max(1.25rem, env(safe-area-inset-right));
-      padding-left: max(1.25rem, env(safe-area-inset-left));
-      padding-bottom: max(5rem, env(safe-area-inset-bottom));
-    }
-
-    header.hero { padding: 3rem 0 1rem; }
-    header.hero h1 {
-      display: flex; align-items: baseline; flex-wrap: wrap; gap: .35rem 1.1rem;
-      font-size: clamp(2.2rem, 7vw, 3.2rem); margin: .6rem 0 0; letter-spacing: -.02em;
-    }
-    header.hero .tag { color: var(--muted); font-size: 1.1rem; margin-top: .2rem; }
-    header.hero .lead { max-width: 44rem; margin: 1rem 0 0; color: var(--ink); font-size: 1.1rem; }
-    /* jump-to-docs link beside the title: inline with the heading but spaced
-       off it, in the legible sans so it reads at a glance. */
-    .doc-link { font-family: var(--sans); font-size: .9rem; font-weight: 600; vertical-align: middle; white-space: nowrap; }
-    /* the title itself links to the repo; keep the heading look, underline on hover */
-    .title-link { color: inherit; text-decoration: none; }
-    .title-link:hover { text-decoration: underline; text-decoration-color: currentColor; }
-    .pill {
-      display: inline-block; padding: .25rem .6rem; font-size: .72rem;
-      letter-spacing: .04em; text-transform: uppercase; color: var(--muted);
-      border: 1px solid var(--line-strong); border-radius: 999px;
-    }
-
-    section { margin-top: 3.5rem; }
-    h2 { font-size: 1.4rem; margin: 0 0 1.1rem; letter-spacing: -.01em; }
-    h3 { font-size: 1rem; margin: 1.6rem 0 .6rem; }
-
-    .panel {
-      background: var(--panel); color: var(--ink);
-      border: 1px solid var(--line); border-radius: 10px; padding: 1.5rem;
-    }
-    .board {
-      position: relative; display: grid; gap: 1.25rem;
-      grid-template-columns: minmax(0, 1fr);
-    }
-    .board > *, .out-col, .out-col > *, .panel { min-width: 0; }
-    @media (min-width: 56rem) {
-      .board { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
-    }
-
-    label { display: block; font-size: .92rem; font-weight: 600; margin: 1.1rem 0 .35rem; }
-    label .hint { font-weight: 400; font-size: .82rem; color: var(--muted); }
-    textarea, input[type=text] {
-      width: 100%; font-family: var(--mono); font-size: .92rem; line-height: 1.5;
-      color: var(--ink); background: var(--field);
-      border: 1px solid var(--line-strong); border-radius: 6px; padding: .55rem .7rem;
-    }
-    textarea:focus, input[type=text]:focus { outline: 2px solid var(--ink); outline-offset: 1px; border-color: var(--ink); }
-    textarea { resize: vertical; min-height: 6.5rem; overflow: auto; }
-    .grid2 { display: grid; gap: .25rem 1rem; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-
-    .hint { color: var(--muted); font-weight: 400; font-size: .82rem; }
-
-    /* left: github-style config builder */
-    .cfg-group { margin-top: 1.6rem; }
-    .cfg-group:first-child { margin-top: 0; }
-    .cfg-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin-bottom: .6rem; }
-    .cfg-head h3 { margin: 0; }
-
-    .btn {
-      font-family: var(--sans); font-size: .85rem; cursor: pointer;
-      border: 1px solid var(--line-strong); background: var(--field); color: var(--ink);
-      padding: .35rem .7rem; border-radius: 6px; white-space: nowrap;
-    }
-    .btn:hover { border-color: var(--ink); }
-    .btn-primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-    .btn-primary:hover { opacity: .85; }
-
-    .kv-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 8px; }
-    .kv-list:empty::after { content: "none yet"; display: block; padding: .8rem; color: var(--muted); font-size: .88rem; }
-    .kv-row { display: flex; align-items: center; gap: .75rem; padding: .55rem .75rem; border-top: 1px solid var(--line); }
-    .kv-row:first-child { border-top: 0; }
-    .kv-main { min-width: 0; flex: 1; display: flex; align-items: baseline; gap: .6rem; }
-    .kv-name { font-family: var(--mono); font-weight: 600; font-size: .9rem; overflow-wrap: anywhere; }
-    .kv-val { min-width: 0; font-family: var(--mono); font-size: .85rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    /* multi-line var values (e.g. CONFIG, a whole file fragment) show verbatim
-       so the "value is content" intent reads at a glance. */
-    .kv-val.kv-multiline { white-space: pre-wrap; overflow: visible; text-overflow: clip; word-break: break-word; }
-    .kv-row:has(.kv-multiline) { align-items: flex-start; }
-    .kv-actions { flex: none; display: flex; gap: .4rem; }
-    .kv-actions button {
-      font-family: var(--sans); font-size: .8rem; cursor: pointer; color: var(--muted);
-      background: transparent; border: 1px solid transparent; border-radius: 5px; padding: .2rem .45rem;
-    }
-    .kv-actions button:hover { color: var(--ink); border-color: var(--line-strong); }
-
-    .opt { border: 1px solid var(--line); border-radius: 8px; margin-top: .5rem; }
-    .opt > summary {
-      cursor: pointer; padding: .55rem .75rem; list-style: none; position: relative;
-      display: flex; align-items: center; gap: .5rem; flex-wrap: wrap;
-    }
-    .opt > summary::-webkit-details-marker { display: none; }
-    .opt > summary::before { content: "+"; color: var(--muted); font-family: var(--mono); }
-    .opt[open] > summary::before { content: "\2212"; }
-    .opt > summary code { min-width: 0; background: transparent; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
-    .chk-wrap { position: relative; display: inline-flex; align-items: center; flex: none; margin: 0; font-size: inherit; }
-    .opt-toggle { width: 1rem; height: 1rem; margin: 0; cursor: pointer; accent-color: var(--ink); }
-    .opt[data-active] > summary code { color: var(--ink); }
-    .opt[data-active] > summary::after { content: "on"; font-size: .72rem; color: var(--muted); border: 1px solid var(--line-strong); border-radius: 999px; padding: 0 .4rem; }
-    .opt-body { padding: 0 .75rem .7rem; }
-    .opt-body input:disabled, .opt-body textarea:disabled { opacity: .5; cursor: not-allowed; }
-
-    /* the whole playground collapses like an option (open by default): its
-       heading is the toggle, with the same +/- affordance as the options. */
-    .play-section > summary {
-      cursor: pointer; list-style: none; display: flex; align-items: flex-start; gap: .6rem; margin-bottom: 1.1rem;
-    }
-    .play-section > summary::-webkit-details-marker { display: none; }
-    .play-section > summary::before { content: "+"; color: var(--muted); font-family: var(--mono); font-size: 1.3rem; line-height: 1; }
-    .play-section[open] > summary::before { content: "\2212"; }
-    .play-section > summary h2 { margin: 0; }
-
-    /* ===== invite guide: one looping hand-drawn composition over the board
-       that walks the eye CONFIG var -> Generated .env -> the option checkbox.
-       Anchor boxes are measured in JS (layout_guide); each segment animates on
-       a shared 16s cycle so the tour reads in order, then repeats. ===== */
-    .guide {
-      position: absolute; inset: 0; width: 100%; height: 100%;
-      overflow: visible; pointer-events: none; z-index: 4;
-    }
-    .guide path {
-      fill: none; stroke-linecap: round; stroke-linejoin: round;
-      stroke-dasharray: 100; stroke-dashoffset: 100; opacity: 0;
-      filter: url(#pencil); /* roughen the edges into a pencil-sketched line */
-    }
-    /* colour/width is one axis, the sequence slot another — so the second tip
-       can reuse the early slots (starting at the red line) without the yellow. */
-    .gk-ycircle { stroke: #ffcf33; stroke-width: 2.4; }
-    .gk-yarrow  { stroke: #ffcf33; stroke-width: 2.2; }
-    .gk-redline { stroke: #e5484d; stroke-width: 2.8; }
-    .gk-garrow  { stroke: #46c97a; stroke-width: 2.4; }
-    .gk-gcircle { stroke: #57f08a; stroke-width: 3; }
-    .gt1 { animation: g-seg1 16s ease-in-out infinite; }
-    .gt2 { animation: g-seg2 16s ease-in-out infinite; }
-    .gt3 { animation: g-seg3 16s ease-in-out infinite; }
-    .gt4 { animation: g-seg4 16s ease-in-out infinite; }
-    .gt5 { animation: g-seg5 16s ease-in-out infinite; }
-
-    /* each segment: hidden, draw within its staggered window, hold, fade before
-       the cycle restarts — so the marks appear one after another, in order. */
-    @keyframes g-seg1 { 0%{opacity:0;stroke-dashoffset:100} 1%{opacity:1} 12%{stroke-dashoffset:0} 88%{opacity:1;stroke-dashoffset:0} 96%,100%{opacity:0;stroke-dashoffset:0} }
-    @keyframes g-seg2 { 0%,13%{opacity:0;stroke-dashoffset:100} 15%{opacity:1} 26%{stroke-dashoffset:0} 88%{opacity:1;stroke-dashoffset:0} 94%,100%{opacity:0;stroke-dashoffset:0} }
-    @keyframes g-seg3 { 0%,27%{opacity:0;stroke-dashoffset:100} 29%{opacity:1} 42%{stroke-dashoffset:0} 88%{opacity:1;stroke-dashoffset:0} 94%,100%{opacity:0;stroke-dashoffset:0} }
-    @keyframes g-seg4 { 0%,44%{opacity:0;stroke-dashoffset:100} 46%{opacity:1} 58%{stroke-dashoffset:0} 88%{opacity:1;stroke-dashoffset:0} 94%,100%{opacity:0;stroke-dashoffset:0} }
-    @keyframes g-seg5 { 0%,58%{opacity:0;stroke-dashoffset:100} 60%{opacity:1} 76%{stroke-dashoffset:0} 90%{opacity:1;stroke-dashoffset:0} 98%,100%{opacity:0;stroke-dashoffset:0} }
-
-    /* one-time rainbow circle drawn once around the line/content that appears
-       after the invite is accepted — in the Workflow step and the fixed .env. */
-    .rb-host { position: relative; display: inline-block; vertical-align: top; }
-    /* wider + thinner than the text box so the ring frames without crowding. */
-    .rb-ring {
-      position: absolute; left: -1.4ch; top: -.45em; width: calc(100% + 2.8ch); height: calc(100% + .9em);
-      overflow: visible; pointer-events: none;
-    }
-    .rb-ring path {
-      fill: none; stroke-width: 1.6; stroke-linecap: round;
-      stroke-dasharray: 330; stroke-dashoffset: 330;
-      animation: rb-draw 1.7s ease-out forwards, rb-fade 1.2s ease-in 3.8s forwards;
-    }
-    @keyframes rb-draw { to { stroke-dashoffset: 0; } }
-    @keyframes rb-fade { to { opacity: 0; } }
-
-    @media (prefers-reduced-motion: reduce) {
-      .guide path,
-      .rb-ring path { animation: none; opacity: 1; stroke-dashoffset: 0; }
-    }
-
-    /* the guide is a side-by-side tour (CONFIG var -> .env -> the checkbox);
-       once the board stacks into one column the connecting arrows turn into long
-       diagonals crossing unrelated rows, so retire it below the 2-column break. */
-    @media (max-width: 56rem) { .guide { display: none; } }
-
-    /* right: reactive outputs */
-    .out-col { display: grid; gap: 1.25rem; align-content: start; }
-    .out-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
-    .out-head h3 { min-width: 0; margin: 0; overflow-wrap: anywhere; }
-    pre.out {
-      max-width: 100%; margin: .8rem 0 0; padding: 1rem; min-height: 6rem;
-      background: var(--screen); color: var(--screen-ink); overflow: auto;
-      overscroll-behavior-inline: contain; -webkit-overflow-scrolling: touch;
-      border-radius: 8px;
-      font-family: var(--mono); font-size: .9rem; line-height: 1.55;
-      white-space: pre-wrap; word-break: break-word;
-    }
-    /* the workflow step is real yaml: keep lines verbatim and scroll on
-       overflow rather than wrapping (wrapping would distort indentation). */
-    pre.out#yaml { white-space: pre; word-break: normal; }
-    .err {
-      color: #fff; background: #c0392b; border-radius: 6px;
-      padding: .55rem .75rem; margin-top: .8rem; font-size: .9rem;
-    }
-    .err:empty { display: none; }
-
-    /* syntax highlighting — the .out screen inverts per theme, so token
-       colors do too: a dark-terminal palette on the light theme's dark
-       screen, a light-editor palette on the dark theme's light screen. */
-    .hl-key { color: var(--hl-key); }
-    .hl-str { color: var(--hl-str); }
-    .hl-expr { color: var(--hl-expr); }
-    .hl-punct { color: var(--hl-punct); }
-    .hl-comment { color: var(--hl-comment); font-style: italic; }
-    .hl-dim { color: var(--hl-dim); }
-
-    /* The two output screens use VSCode's default One Dark / One Light token
-       colors exclusively, regardless of the active palette — the Workflow step
-       as yaml, the Generated .env as a dotenv file. Only the focused tokens are
-       remapped; --hl-comment / --hl-dim stay theme-driven so the dimmed,
-       not-focused scaffolding keeps its muted look. One Dark on the dark screen
-       (NES, mono-light), One Light on the light screen (mono-dark). */
-    pre.out#yaml, pre.out#output {
-      --hl-key: #e06c75; --hl-str: #98c379; --hl-expr: #d19a66; --hl-punct: #abb2bf;
-    }
-    :root[data-mode="dark"] pre.out#yaml,
-    :root[data-mode="dark"] pre.out#output {
-      --hl-key: #e45649; --hl-str: #50a14f; --hl-expr: #986801; --hl-punct: #383a42;
-    }
-    /* green hand-drawn underline marking the deploy command as the goal */
-    .goal { position: relative; display: inline-block; }
-    .goal .goal-line {
-      position: absolute; left: 0; bottom: -.42em; width: 100%; height: .5em;
-      overflow: visible; pointer-events: none;
-    }
-    .goal .goal-line path { fill: none; stroke: #5fd98a; stroke-width: 2.6; stroke-linecap: round; filter: url(#pencil); }
-
-    .copy {
-      font-size: .82rem; font-family: var(--sans); border: 1px solid var(--line-strong);
-      background: transparent; color: var(--ink); padding: .35rem .7rem; cursor: pointer;
+    body { margin: 0; background: var(--base); color: var(--ink) }
+    h1, h2, h3, h4, p, pre, ul { margin: 0 }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 3px }
+    button, summary, a { color: inherit; cursor: pointer; touch-action: manipulation }
+    button, summary, a, nav, h2, h3, h4, .bar, .actions, .tag, .live { display: flex; align-items: center; gap: .55rem }
+    button, summary { border: 0; font: 600 .875rem/1.25 system-ui, sans-serif }
+    button {
+      background: none;
+      color: var(--soft);
       border-radius: 6px;
+      padding: 8px 11px;
+      justify-content: center;
     }
-    .copy:hover { background: var(--ink); color: var(--bg); }
-
-    /* shared add/edit dialog */
-    dialog {
-      border: 1px solid var(--line-strong); border-radius: 10px; padding: 0;
-      background: var(--panel); color: var(--ink); max-width: 30rem; width: calc(100% - 2rem);
-      max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); overflow: auto;
+    a { text-decoration: none }
+    a:hover { color: var(--green) }
+    button:hover, summary:hover { background: var(--hover); color: var(--ink) }
+    button:active { transform: translateY(1px) }
+    button:disabled { opacity: .48; cursor: not-allowed }
+    [hidden] { display: none !important }
+    code, pre, input[type="text"], textarea { font: .9rem/1.65 var(--mono) }
+    code { color: var(--green); overflow-wrap: anywhere }
+    .icon {
+      width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8;
+      stroke-linecap: round; stroke-linejoin: round; fill: none; flex: none;
     }
-    dialog::backdrop { background: rgba(0, 0, 0, .5); }
-    .dlg-form { padding: 1.25rem; display: grid; gap: .35rem; }
-    .dlg-form h3 { margin: 0 0 .5rem; }
-    .dlg-form label { margin: .6rem 0 .15rem; }
-    .dlg-actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
-    .dlg-err { color: #c0392b; font-size: .85rem; min-height: 1.2em; margin: .3rem 0 0; }
+    .wrap { width: min(1120px, 88%); margin-inline: auto }
+    .bar { justify-content: space-between }
+    header, .hero { background: #101329; color: #fff; --green: #75f6c3; --hover: #272d49; --ink: #fff }
+    header { border-bottom: 1px solid #ffffff14 }
+    header .bar { height: 66px }
+    .brand { font: 700 19px var(--mono); letter-spacing: -.055em }
+    nav { gap: clamp(16px, 2.5vw, 36px); font-size: .9rem; font-weight: 550; color: #dfe4fa }
+    nav .icon-btn { border: 1px solid #3b415c; color: #eef0ff }
+    .icon-btn { padding: 8px }
+    [data-mode="dark"] #mode_toggle .icon + .icon, [data-mode="light"] #mode_toggle .icon:first-child { display: none }
 
-    footer.site { margin-top: 4rem; border-top: 1px solid var(--line); padding-top: 1.5rem; color: var(--muted); font-size: .92rem; }
-    a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; text-decoration-color: var(--line-strong); }
-    a:hover { text-decoration-color: currentColor; }
-    code { font-family: var(--mono); font-size: .88em; background: rgba(128, 128, 128, .14); padding: .1rem .3rem; border-radius: 4px; }
-    ul, ol { padding-left: 1.3rem; }
-    li { margin: .35rem 0; }
-
-    /* the spec table can be wide; let it scroll sideways instead of overflowing */
-    .spec-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-    table.spec { width: 100%; border-collapse: collapse; margin-top: .8rem; font-size: .9rem; }
-    table.spec th, table.spec td { text-align: left; vertical-align: top; padding: .55rem .7rem; border: 1px solid var(--line); }
-    table.spec th { font-size: .85rem; background: var(--panel); }
-    table.spec td code { white-space: pre-wrap; word-break: break-word; }
-
-    /* ----- pixel pass: full 8-bit/NES chrome, shared by every palette. Colors
-       come from the active palette's variables — only the yaml/.env syntax
-       highlighting and the green hand-drawn marks are fixed colors. --edge
-       drives the hard outline and the offset (no-blur) shadow. ----- */
-    :root {
-      --px-shadow: 4px 4px 0 var(--edge);
-      --px-shadow-sm: 3px 3px 0 var(--edge);
+    .hero {
+      position: relative; isolation: isolate; overflow: hidden;
+      border-bottom: 1px solid var(--line);
     }
-    html { font-size: 118.75%; }                 /* VT323 runs small — scale up */
-    body {
-      font-family: var(--font-body);
-      background-image:
-        linear-gradient(var(--grid) 1px, transparent 1px),
-        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
-      background-size: 16px 16px;
+    .hero::before {
+      content: ""; z-index: -1; position: absolute; inset: 0;
+      background: url("sunset.png") center / auto 100% no-repeat;
+      image-rendering: pixelated;
     }
-    body, textarea, input[type=text], .btn, .copy, .kv-name, .kv-val,
-    .kv-actions button, pre.out, code { font-family: var(--font-body); }
-    h1, h2, h3, .pill { font-family: var(--font-head); letter-spacing: 0; }
-    header.hero h1 { font-size: clamp(1.8rem, 7vw, 2.8rem); letter-spacing: 0; }
-    h2 { font-size: 1rem; line-height: 1.5; }
-    h3 { font-size: .8rem; line-height: 1.5; }
-    h1, h2 { color: var(--head-ink); text-shadow: var(--head-shadow); }
-
-    /* sharp corners + hard outlines + offset shadows on every raised box */
-    .panel, pre.out, dialog, .kv-list, .opt,
-    textarea, input[type=text], .btn, .copy, .pill { border-radius: 0; }
-    .panel { border: 2px solid var(--edge); box-shadow: var(--px-shadow); }
-    pre.out, textarea, input[type=text], .kv-list, .opt { border: 2px solid var(--edge); }
-    pre.out { font-size: 1.05rem; line-height: 1.5; }
-    textarea, input[type=text] { font-size: 1rem; }
-    .pill { border: 2px solid var(--edge); box-shadow: var(--px-shadow-sm); background: var(--pill-bg); color: var(--pill-ink); }
-    .btn, .copy { border: 2px solid var(--edge); box-shadow: var(--px-shadow-sm); }
-    .btn:active, .copy:active { transform: translate(3px, 3px); box-shadow: none; }
-    dialog { border: 2px solid var(--edge); box-shadow: var(--px-shadow); }
-    table.spec th, table.spec td { border: 2px solid var(--edge); }
-
-    /* Documentation is prose, not chrome: inside this section swap the pixel
-       body font for a legible sans (and a real mono for code / spec cells) at a
-       comfortable reading size. Section headings keep their 8-bit character;
-       colors are untouched. */
-    #docs p, #docs li {
-      font-family: var(--sans); font-size: .92rem; line-height: 1.65; letter-spacing: .01em;
+    .hero .wrap { min-height: clamp(286px, 25.625vw, 387px); display: grid; align-content: center; gap: 22px }
+    .tag {
+      color: #a9b5d6; font: bold .76rem var(--mono);
+      letter-spacing: .12em; text-transform: uppercase; gap: 12px;
     }
-    #docs table.spec th, #docs table.spec td {
-      font-family: var(--sans); font-size: .9rem; line-height: 1.55;
+    .tag span {
+      color: var(--green); border: 1px solid #75f6c353; border-radius: 5px;
+      padding: 4px 7px; background: #75f6c312; letter-spacing: 0; text-transform: none;
     }
-    #docs code, #docs table.spec td code { font-family: var(--mono); font-size: .82em; letter-spacing: 0; }
-
-    /* palette accent on the active controls */
-    .btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--edge); }
-    .copy:hover { background: var(--accent); color: var(--on-accent); }
-    textarea:focus, input[type=text]:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
-    .opt-toggle { accent-color: var(--accent); }
-
-    /* top-right theme switch: three palette buttons + a light/dark toggle */
-    .theme-bar {
-      position: fixed;
-      top: max(.6rem, env(safe-area-inset-top));
-      right: max(.6rem, env(safe-area-inset-right));
-      z-index: 50; display: flex; gap: .3rem; padding: .3rem;
-      background: var(--panel); border: 2px solid var(--edge); box-shadow: var(--px-shadow-sm);
-    }
-    .theme-bar button {
-      font-family: var(--font-body); font-size: 1rem; line-height: 1; cursor: pointer;
-      background: var(--field); color: var(--ink);
-      border: 2px solid var(--edge); border-radius: 0; padding: .25rem .45rem;
-    }
-    .theme-bar button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
-    .theme-bar button:active { transform: translate(2px, 2px); }
-    /* github icon link sits in the same bar, styled like a pixel button */
-    .theme-bar .gh-link {
-      display: inline-flex; align-items: center; justify-content: center; line-height: 0;
-      background: var(--field); color: var(--ink); text-decoration: none;
-      border: 2px solid var(--edge); padding: .2rem .35rem;
-    }
-    .theme-bar .gh-link:hover { background: var(--accent); color: var(--on-accent); }
-    .theme-bar .gh-link:active { transform: translate(2px, 2px); }
-
-    @media (max-width: 56rem) {
-      /* Keep controls in the masthead on phones/tablets instead of obscuring
-         content while the user scrolls. */
-      .theme-bar { position: absolute; }
-      .theme-bar button { min-height: 2.3rem; }
-      .theme-bar .gh-link { min-width: 2.3rem; min-height: 2.3rem; }
+    h1 svg { display: block; width: clamp(220px, 23vw, 351px); height: auto; filter: drop-shadow(0 5px #625d91) }
+    .hero p { font-size: clamp(1.05rem, 1.55vw, 1.35rem); line-height: 1.45; color: #dee1f9; letter-spacing: -.015em }
+    .hero code { font-size: 1em; font-weight: bold; line-height: 1 }
+    @media (prefers-reduced-motion: no-preference) {
+      :root { scroll-behavior: smooth }
+      .cursor { animation: blink 1.6s steps(1) infinite }
+      @keyframes blink { 65% { opacity: .25 } }
     }
 
-    @media (max-width: 40rem) {
-      html { font-size: 106.25%; }              /* dial back the VT323 up-scale */
-      .wrap {
-        padding: 1rem .85rem 4rem;
-        padding-top: max(1rem, env(safe-area-inset-top));
-        padding-right: max(.85rem, env(safe-area-inset-right));
-        padding-left: max(.85rem, env(safe-area-inset-left));
-        padding-bottom: max(4rem, env(safe-area-inset-bottom));
+    .heading { margin: 34px 0 20px }
+    h2 { font-size: 1.65rem; line-height: 1.3; letter-spacing: -.045em; gap: 12px }
+    h2 .icon { width: 26px; height: 26px; color: var(--green); stroke-width: 2.1 }
+    h3 { font-size: 1rem; letter-spacing: -.015em; gap: 10px }
+    h4 { font-size: .93rem; font-weight: 600 }
+    .reset { margin-right: -6px }
+    #play_toggle { color: inherit; background: none; font: inherit; letter-spacing: inherit; padding: 0 }
+    #play_toggle .icon:last-child { color: var(--muted); width: 16px; height: 16px }
+    #play_toggle[aria-expanded="false"] .icon:last-child { transform: rotate(-90deg) }
+    .board { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 22px }
+    .panel, dialog {
+      background: var(--panel); border: 1px solid var(--line);
+      border-radius: 14px; overflow: hidden; box-shadow: 0 5px 16px #0000000a;
+    }
+    .head { min-height: 59px; padding: 11px 22px; border-bottom: 1px solid var(--line) }
+    .head .icon { color: var(--purple) }
+    .head h3 .icon { width: 20px; height: 20px }
+    .badge, .live { text-transform: uppercase; font: bold .68rem var(--mono); letter-spacing: .09em }
+    .badge { padding: 4px 7px; color: var(--muted); background: var(--screen); border: 1px solid var(--line); border-radius: 5px }
+    .live { color: var(--green); margin-right: auto; margin-left: 5px; gap: 6px }
+    .live::before { content: ""; width: 7px; height: 7px; background: currentColor; border-radius: 50%; box-shadow: 0 0 10px #63e3b96b }
+    .result h3 .icon, .group h4 .icon { color: var(--green) }
+    .group + .group h4 .icon { color: var(--gold) }
+    .group { padding: 17px 22px 4px }
+    .group + .group { padding-top: 14px }
+    .add, .copy, dialog .actions button { font-size: .805rem; font-weight: 550; border: 1px solid var(--line); background: var(--screen); padding: 7px 10px; gap: 6px }
+    .add:hover, .copy:hover, dialog .actions button:hover { border-color: var(--muted); background: var(--hover) }
+    .add .icon, .copy .icon { width: 15px; height: 15px; color: currentColor }
+    ul { list-style: none; padding: 0; margin-top: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--screen) }
+    li.row { display: grid; grid-template-columns: minmax(75px, 1fr) minmax(0, 1.7fr) auto; gap: 12px; align-items: center; padding: 9px 10px 9px 15px }
+    li.row + li { border-top: 1px solid var(--line) }
+    .row code { color: var(--ink); font-size: .84rem; font-weight: 600 }
+    .value, .empty { color: var(--muted); font: .84rem/1.55 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere }
+    .value { max-height: 9em; overflow-y: auto }
+    .empty { padding: 14px }
+    .row .actions { gap: 3px }
+    .row button { color: var(--muted) }
+    .row .icon { width: 16px; height: 16px }
+    .row [data-edit]:hover { color: var(--green) }
+    .row [data-del]:hover { color: var(--danger) }
+    #settings { margin-top: 17px; border-top: 1px solid var(--line) }
+    summary { padding: 18px 22px; list-style: none; font-size: .95rem }
+    summary::-webkit-details-marker { display: none }
+    summary .icon:first-child { color: var(--purple) }
+    summary .icon:last-child { margin-left: auto }
+    details[open] > summary .icon:last-child { transform: rotate(180deg) }
+    #option_count { color: var(--green); font: .8rem var(--mono) }
+    #opts { padding: 0 22px }
+    .opt { border-top: 1px solid var(--line); padding: 12px 0 }
+    .opt label { display: flex; align-items: center; gap: 9px; cursor: pointer }
+    .opt code { color: var(--soft); font-size: .82rem }
+    .opt small { display: block; font-size: .8rem; color: var(--muted); margin: 3px 0 0 26px }
+    input[type="checkbox"] { width: 17px; height: 17px; margin: 0; flex: none; accent-color: var(--green) }
+    input[type="text"], textarea {
+      border: 1px solid var(--line); padding: 9px 12px; background: var(--screen);
+      border-radius: 6px; width: 100%; color: var(--ink); margin-top: 8px; resize: vertical;
+    }
+    .opt :disabled { display: none }
+    .tip { margin: 0 22px; display: flex; gap: 10px; border-radius: 7px; padding: 13px 15px; font-size: .875rem; background: color-mix(in srgb, var(--purple) 9%, transparent); color: var(--soft) }
+    .tip .icon { color: var(--purple); margin-top: 2px }
+    .tip button { color: var(--purple); padding: 4px 0; text-align: left; background: none }
+    .tip button:hover { text-decoration: underline }
+    .safety { color: var(--muted); margin: 15px 22px 18px; font-size: .815rem }
+
+    .outputs { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px }
+    .out { padding: 18px 20px; background: var(--screen); overflow: auto; font-size: .875rem; line-height: 1.8; max-height: 34rem; tab-size: 2 }
+    .out .line { display: inline-block; min-width: 100% }
+    .line::before { display: inline-block; content: attr(data-line); width: 2ch; margin-right: 20px; text-align: right; color: var(--muted); opacity: .72; user-select: none }
+    .hl-key { color: var(--green) }
+    .hl-str { color: var(--gold) }
+    .hl-expr { color: var(--purple) }
+    .hl-dim, .hl-comment, .hl-punct { color: var(--muted) }
+    #yaml .hl-key { color: var(--blue) }
+    #error, #dlg_err { color: var(--danger); overflow-wrap: anywhere; font-size: .9rem }
+    #error:not(:empty) { padding: 18px 22px }
+    #notice { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--base); padding: 10px 18px; border-radius: 8px }
+    #notice:empty { display: none }
+    dialog { width: min(420px, 94vw); color: var(--ink); padding: 25px; overflow: auto }
+    dialog::backdrop { background: #07081ac9 }
+    dialog h3 { font-size: 1.2rem }
+    dialog label { display: block; margin-top: 18px; font-size: .9rem }
+    dialog .actions { margin-top: 18px; justify-content: flex-end }
+    dialog .actions button { padding: 10px 18px }
+    dialog .actions .primary { background: var(--green); color: var(--base) }
+    dialog .actions .primary:hover { background: var(--ink) }
+
+    #docs { margin-block: 50px }
+    .docs { margin-top: 22px; padding: clamp(20px, 3vw, 36px); color: var(--soft) }
+    .docs p, .docs li { margin-top: .8rem; max-width: 80ch }
+    .docs h3 { color: var(--ink); font-size: 1.2rem }
+    .docs h3:not(:first-child) { margin-top: 2rem }
+    ol { padding-left: 1.35rem }
+    ol li::marker { color: var(--purple); font-family: var(--mono) }
+    #reference { margin-top: 28px; border-top: 1px solid var(--line) }
+    #reference summary { padding: 18px 0 4px; background: none; color: var(--ink) }
+    .spec-wrap { overflow-x: auto; margin-top: 20px }
+    table { text-align: left; width: 100%; border-collapse: collapse; font-size: .9rem }
+    td, th { padding: 12px; border: 1px solid var(--line); vertical-align: top; min-width: 160px }
+    th { background: var(--screen) }
+    td code { font-size: .84rem }
+    footer { border-top: 1px solid var(--line); padding: 24px 0 34px; font-size: .85rem; color: var(--muted); flex-wrap: wrap }
+    footer a:last-child { margin-left: auto }
+
+    @media (max-width: 1050px) {
+      .wrap { width: 93% }
+      .hero::before { background-position: 58% center; mask-image: linear-gradient(90deg, #0003 20%, black 47%) }
+      .group { padding-inline: 16px }
+      .tip, .safety { margin-inline: 16px }
+      .head, summary { padding-inline: 16px }
+      .out { font-size: .8rem; padding-inline: 12px }
+      .line::before { margin-right: 12px }
+      .board { gap: 16px }
+    }
+    @media (max-width: 840px) {
+      .hero::before { background-position: 59% center }
+      .hero .wrap { min-height: 30vw; gap: 18px }
+      .hero p { font-size: 1rem }
+      .board { grid-template-columns: minmax(0, 1fr) }
+      .wrap { width: 90% }
+      .outputs { gap: 16px }
+      .out { font-size: .875rem }
+      nav a span { display: none }
+      nav { gap: 18px }
+    }
+    @media (max-width: 655px) {
+      header .bar { height: 58px }
+      .brand { font-size: 16px; gap: 5px }
+      .brand svg { width: 21px }
+      nav { gap: 16px; font-size: .84rem }
+      nav a:first-child { display: none }
+      .hero .wrap { text-align: center; justify-items: center; padding: 30px 0 53vw; gap: 16px }
+      .hero::before {
+        inset: auto 0 0; height: 55vw; background-size: auto 100%; background-position: 84% center;
+        mask-image: linear-gradient(transparent, black 18%);
       }
-      header.hero { padding: 3.25rem 0 .5rem; }
-      header.hero h1 { column-gap: .8rem; }
-      section { margin-top: 2.5rem; }
-      .panel { padding: 1rem; }
-      .board { gap: 1rem; }
-      .play-section > summary { gap: .45rem; }
-      .play-section > summary h2 {
-        min-width: 0; font-size: clamp(.82rem, 4vw, 1rem); overflow-wrap: anywhere;
-      }
-      .grid2 { grid-template-columns: minmax(0, 1fr); }
-      pre.out { padding: .8rem; font-size: .98rem; }
-      .cfg-head { align-items: stretch; flex-direction: column; }
-      .cfg-head .btn { align-self: stretch; min-height: 2.6rem; }
-      h2 .hint, h3 .hint { font-family: var(--font-body); }  /* pixel hint font is too wide for narrow rows */
-      .kv-row { align-items: stretch; flex-direction: column; gap: .5rem; }
-      .kv-main { width: 100%; align-items: flex-start; flex-wrap: wrap; }
-      .kv-actions { width: 100%; gap: .5rem; }
-      .kv-actions button {
-        flex: 1; min-height: 2.6rem; padding: .3rem .55rem; border-color: var(--line-strong);
-      }
-      .opt > summary { align-items: center; }
-      .opt > summary code { flex: 1 1 calc(100% - 4.5rem); font-size: .82em; }
-      .chk-wrap { min-width: 2.6rem; min-height: 2.6rem; justify-content: center; }
-      .opt-toggle { width: 1.15rem; height: 1.15rem; }
-      .copy { min-height: 2.6rem; }
-      #docs p, #docs li, #docs code { overflow-wrap: anywhere; }
-      .dlg-form { padding: 1rem; }
-      .dlg-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .dlg-actions .btn { min-height: 2.6rem; }
-      .theme-bar {
-        top: max(.4rem, env(safe-area-inset-top));
-        right: max(.4rem, env(safe-area-inset-right));
-        gap: .2rem; padding: .2rem;
-      }
-      .theme-bar button { min-height: 2.6rem; font-size: .95rem; padding: .2rem .4rem; }
-      .theme-bar .gh-link { min-width: 2.6rem; min-height: 2.6rem; }
-      .theme-bar .gh-link svg { width: 17px; height: 17px; }
-    }
-
-    @media (max-width: 32rem) {
-      /* Phone-sized specs read as cards; no sideways table navigation needed. */
-      .spec-wrap { overflow: visible; }
-      table.spec, table.spec tbody { display: block; width: 100%; }
-      table.spec thead {
-        position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-        overflow: hidden; clip: rect(0, 0, 0, 0); clip-path: inset(50%);
-        white-space: nowrap; border: 0;
-      }
-      table.spec tbody tr {
-        display: block; width: 100%; margin: 0 0 .8rem; border: 2px solid var(--edge);
-      }
-      table.spec tbody td { display: block; width: 100%; border: 0; padding: .65rem; }
-      table.spec tbody td + td { border-top: 1px solid var(--line-strong); }
-      table.spec tbody td::before {
-        display: block; margin-bottom: .2rem; color: var(--muted);
-        font-size: .72rem; font-weight: 700; text-transform: uppercase;
-      }
-      table.spec tbody td:nth-child(1)::before { content: "input"; }
-      table.spec tbody td:nth-child(2)::before { content: "description"; }
-      table.spec tbody td:nth-child(3)::before { content: "default"; }
-      table.spec td code { white-space: pre-wrap; word-break: break-word; }
+      h1 svg { width: 215px }
+      h2 { font-size: 1.32rem; gap: 8px }
+      h2 .icon { width: 22px; height: 22px }
+      .heading { margin: 23px 0 16px }
+      h3 { gap: 7px; font-size: .94rem }
+      .live { font-size: 0; margin: 0 auto 0 2px }
+      .out { font-size: .79rem }
+      .row .icon-btn { min-height: 36px; width: 34px }
+      .group, .head, summary, #opts { padding-inline: 13px }
+      li.row { padding: 7px 6px 7px 12px; gap: 6px; grid-template-columns: minmax(60px, 1fr) minmax(0, 1.4fr) auto }
+      .value, .row code { font-size: .78rem }
+      .add, .copy, .reset { font-size: .76rem; padding: 8px }
+      .opt code { font-size: .75rem }
+      footer { font-size: .78rem }
     }
   </style>
-  <script>
-    /* Set the mode before first paint to avoid a flash; the module below wires
-       the toggle. Single monochrome palette; mode follows OS unless persisted. */
-    (function () {
-      try {
-        document.documentElement.setAttribute("data-mode",
-          localStorage.getItem("genv_mode") ||
-          (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
-      } catch (e) { /* private mode */ }
-    })();
-  </script>
 </head>
-<body>
-<!-- roughening filter that gives the guide strokes a sketched, pencil edge:
-     a low-frequency displacement shakes the path like a wavering hand, then a
-     fine high-frequency grain modulates the stroke's opacity so it reads as
-     graphite laid on paper rather than a flat vector line. -->
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <filter id="pencil" x="-40%" y="-40%" width="180%" height="180%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.025 0.045" numOctaves="4" seed="7" result="rough" />
-      <feDisplacementMap in="SourceGraphic" in2="rough" scale="4.6" xChannelSelector="R" yChannelSelector="G" result="disp" />
-      <feTurbulence type="fractalNoise" baseFrequency="0.4 0.55" numOctaves="3" seed="3" result="grain" />
-      <feColorMatrix in="grain" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.5 0.55" result="grain_a" />
-      <feComposite in="disp" in2="grain_a" operator="in" />
-    </filter>
-  </defs>
-</svg>
-<div class="wrap">
+<body id="top">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="play" viewBox="0 0 24 24"><path d="M8 5 2 12l6 7m8-14 6 7-6 7M14 3l-4 18"/></symbol>
+      <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.4 7M3 4v7h7"/></symbol>
+      <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/></symbol>
+      <symbol id="moon" viewBox="0 0 24 24"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></symbol>
+      <symbol id="key" viewBox="0 0 24 24"><circle cx="15.5" cy="8.5" r="5.5"/><path d="m11.5 12.5-9 9m2-2 2 2m.5-4.5 2 2M17 7h.01"/></symbol>
+      <symbol id="box" viewBox="0 0 24 24"><path d="M9 5H4v14h5m6-14h5v14h-5m-6-7h6"/></symbol>
+      <symbol id="folder" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2Z"/></symbol>
+      <symbol id="sliders" viewBox="0 0 24 24"><path d="M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2"/><circle cx="13" cy="6" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></symbol>
+      <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2"/></symbol>
+      <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m8 0h8"/></symbol>
+      <symbol id="workflow" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><path d="M6 10v5q0 3 3 3h4"/></symbol>
+      <symbol id="book" viewBox="0 0 24 24"><path d="M12 6q-5-3-10-1v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+      <symbol id="edit" viewBox="0 0 24 24"><path d="m4 15 12-12 5 5L9 20l-6 1zm10-10 5 5"/></symbol>
+      <symbol id="remove" viewBox="0 0 24 24"><path d="M3 6h18m-16 0 1 15h12l1-15m-10 0V3h6v3m-5 4v7m4-7v7"/></symbol>
+      <symbol id="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+      <symbol id="plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+      <symbol id="star" viewBox="0 0 24 24"><path d="m10 3 2 7 6 2-6 2-2 7-2-7-6-2 6-2Zm8-1v5m-2.5-2.5h5"/></symbol>
+    </defs>
+  </svg>
 
-  <nav class="theme-bar" id="theme_bar" aria-label="site controls">
-    <a class="gh-link" href="https://github.com/kindkitchen/genv" target="_blank" rel="noopener" title="genv on GitHub" aria-label="genv on GitHub">
-      <svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.02-1.49-2.22.48-2.69-1.07-2.69-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-    </a>
-    <button type="button" class="th-mode" id="mode_toggle" title="toggle light / dark">dark</button>
-  </nav>
-
-  <header class="hero">
-    <span class="pill">GitHub Action</span>
-    <h1><a class="title-link" href="https://github.com/kindkitchen/genv">genv</a> <a class="doc-link" href="#docs">docs ↓</a></h1>
-    <div class="tag"><em>gen env</em></div>
-    <p class="lead">
-      Build a <code>.env</code> from your repository <strong>vars</strong> and
-      <strong>secrets</strong> — include/exclude by pattern, treat a value as a
-      whole file fragment, and merge sources in order with last-win. Change your
-      environment without touching your workflow yaml.
-    </p>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="https://kindkitchen.github.io/hello-world/">
+        <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" fill="#85ffd1">   <path d="M1 6h9v3h3v7H7v-2H4v-3H1zM16 5h4V3h7v7h-3v3h-5v3h-4V8h1zM13 16h4v6h6v3H6v-3h7z"/> </svg> kindkitchen
+      </a>
+      <nav aria-label="Main">
+        <a href="#playground">Playground</a>
+        <a href="#docs">Docs</a>
+        <a aria-label="genv on GitHub" href="https://github.com/kindkitchen/genv"><svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.02-1.49-2.22.48-2.69-1.07-2.69-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.05-.49.05-.49.81.06 1.23.83 1.23.83.72 1.23 1.88.87 2.34.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg><span>GitHub</span></a>
+        <button id="mode_toggle" class="icon-btn" type="button" aria-label="Toggle light theme"><svg class="icon" aria-hidden="true"><use href="#sun"/></svg><svg class="icon" aria-hidden="true"><use href="#moon"/></svg></button>
+      </nav>
+    </div>
   </header>
 
-  <!-- ===================================================================
-       1. PLAYGROUND — action inputs -> engine sources -> live .env.
-       Uses the published engine jsr:@kindkitchen/genv via esm.sh; the
-       from_action mapping mirrors parity/adapter.ts.
-       =================================================================== -->
-  <section id="playground" aria-labelledby="play-h">
-    <details class="play-section" id="play_details" open>
-    <summary><h2 id="play-h">Suppose this is your GitHub repo's settings</h2></summary>
-    <p class="hint" style="margin:-.6rem 0 1.2rem">
-      Set up repository <code>vars</code> and <code>secrets</code> like you would
-      on GitHub, tweak the options, and watch the workflow step and resulting
-      <code>.env</code> derive on the right.
-    </p>
-    <div class="board">
-      <!-- LEFT: github-style repository configuration builder -->
-      <div class="panel" id="config">
-        <p class="hint" style="margin:0 0 1.2rem">
-          Pretend this is your repo's <strong>Settings → Secrets and variables → Actions</strong>,
-          plus the action's options.
-        </p>
-        <div class="cfg-group">
-          <div class="cfg-head">
-            <h3>Variables <span class="hint">repository <code>vars</code></span></h3>
-            <button class="btn" type="button" data-add="vars">New variable</button>
-          </div>
-          <ul class="kv-list" id="vars_list"></ul>
-        </div>
-
-        <div class="cfg-group">
-          <div class="cfg-head">
-            <h3>Secrets <span class="hint">repository <code>secrets</code></span></h3>
-            <button class="btn" type="button" data-add="secrets">New secret</button>
-          </div>
-          <ul class="kv-list" id="secrets_list"></ul>
-        </div>
-
-        <div class="cfg-group">
-          <h3>Action options <span class="hint">expand to override a default</span></h3>
-          <div id="opts"></div>
-        </div>
-
-        <div class="err" id="error" role="alert"></div>
-      </div>
-
-      <!-- RIGHT: reactive derivation of the left config -->
-      <div class="out-col">
-        <div class="panel">
-          <div class="out-head">
-            <h3>Workflow step</h3>
-            <button class="copy" type="button" data-copy="yaml">copy</button>
-          </div>
-          <pre class="out" id="yaml">(loading…)</pre>
-        </div>
-        <div class="panel">
-          <div class="out-head">
-            <h3>Generated .env</h3>
-            <button class="copy" type="button" data-copy="output">copy</button>
-          </div>
-          <pre class="out" id="output">(loading engine…)</pre>
-        </div>
-      </div>
-      <!-- looping guided composition (CONFIG -> .env -> checkbox); JS-positioned -->
-      <svg class="guide" id="guide" aria-hidden="true"></svg>
-    </div>
-    </details>
-  </section>
-
-  <!-- shared add/edit dialog for vars and secrets -->
-  <dialog id="kv_dialog">
-    <form class="dlg-form" id="kv_form">
-      <h3 id="dlg_title">New variable</h3>
-      <label for="dlg_name">Name</label>
-      <input id="dlg_name" type="text" spellcheck="false" autocomplete="off" placeholder="MY_VARIABLE" />
-      <label for="dlg_value">Value</label>
-      <textarea id="dlg_value" spellcheck="false" rows="3"></textarea>
-      <p class="dlg-err" id="dlg_err"></p>
-      <div class="dlg-actions">
-        <button type="button" class="btn" id="dlg_cancel">Cancel</button>
-        <button type="submit" class="btn btn-primary" id="dlg_save">Save</button>
-      </div>
-    </form>
-  </dialog>
-
-  <!-- ===================================================================
-       2. WHY GENV — key points (mirror README). TODO(spa): expand copy + visuals.
-       =================================================================== -->
-  <section id="landing" aria-labelledby="landing-h">
-    <h2 id="landing-h">Why genv</h2>
-    <div class="panel">
-      <ul>
-        <li><strong>Minimal coupling</strong> — update vars/secrets (keys, not just values) and rerun; no new commit to your yaml.</li>
-        <li><strong>Flexible declaration</strong> — include/exclude patterns, value-vs-content, and merge order let you shape the file.</li>
-        <li><strong>Last-win merge</strong> — ordered sources resolve conflicts predictably.</li>
-      </ul>
-    </div>
-  </section>
-
-  <!-- ===================================================================
-       3. DOCUMENTATION — manual prose + a generated "Full spec" from action.yml.
-       TODO(spa): write prose; add a generator filling the marker below.
-       =================================================================== -->
-  <section id="docs" aria-labelledby="docs-h">
-    <h2 id="docs-h">Documentation</h2>
-    <div class="panel">
-      <p>The action runs five ordered steps, each appending to the file:</p>
-      <ol>
-        <li><code>content_from_vars_include_pattern</code> — matching vars' values are inlined as raw content.</li>
-        <li><code>vars_include_pattern</code> / <code>vars_exclude_pattern</code> — remaining vars become <code>KEY=value</code>.</li>
-        <li><code>content_from_secrets_include_pattern</code> — matching secrets' values inlined as content.</li>
-        <li><code>secrets_include_pattern</code> / <code>secrets_exclude_pattern</code> — remaining secrets become <code>KEY=value</code>.</li>
-        <li><code>dotenv_content</code> — literal block, appended last (absolute priority).</li>
-      </ol>
-      <h3>Full spec</h3>
-      <div class="spec-wrap">
-      <!-- GENERATED:action-inputs:start -->
-      <table class="spec">
-        <thead><tr><th>input</th><th>description</th><th>default</th></tr></thead>
-        <tbody>
-          <tr><td><code>vars_obj</code></td><td>In most cases may be toJson(vars). Or any other key-value json string</td><td><code>{}</code></td></tr>
-          <tr><td><code>secrets_obj</code></td><td>In most cases may be toJson(secrets). Or any other key-value json stringO</td><td><code>{}</code></td></tr>
-          <tr><td><code>dotenv_path</code></td><td>The path, where generated dotenv file will be placed (the default is ./.env)</td><td><code>./.env</code></td></tr>
-          <tr><td><code>dotenv_content</code></td><td>The literal content of the dotenv file. Will be placed at the bottom of generated file.</td><td><em>—</em></td></tr>
-          <tr><td><code>vars_include_pattern</code></td><td>Regex by which the keys from vars will be included. (default: "*")</td><td><code>.*</code></td></tr>
-          <tr><td><code>vars_exclude_pattern</code></td><td>Regex by which the keys from vars will not be included. Will override `include_vars_pattern` on conflict. (default: null)</td><td><code>NOTING_this_is_hardcoded_impossible_pattern{10}</code></td></tr>
-          <tr><td><code>secrets_include_pattern</code></td><td>Regex by which the keys from secrets will be included. (default: "*")</td><td><code>.*</code></td></tr>
-          <tr><td><code>secrets_exclude_pattern</code></td><td>Regex by which the keys from secrets will not be included. Will override `include_secrets_pattern` on conflict. (default: null)</td><td><code>NOTING_this_is_hardcoded_impossible_pattern{10}</code></td></tr>
-          <tr><td><code>content_from_vars_include_pattern</code></td><td>Regex by which the keys from vars will be treated as part of content (many lines with variables) and these contents will be attached. (default: null)</td><td><em>—</em></td></tr>
-          <tr><td><code>content_from_secrets_include_pattern</code></td><td>Regex by which the keys from secrets will be treated as part of content (many lines with variables) and these contents will be attached. (default: null)</td><td><em>—</em></td></tr>
-        </tbody>
-      </table>
-      <!-- GENERATED:action-inputs:end -->
+  <main>
+    <div class="hero">
+      <div class="wrap">
+        <div class="tag">GitHub Action <span id="version">v1.0.1</span></div>
+        <h1 aria-label="genv"><svg viewBox="0 0 39 7" width="273" height="49" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#fffdf3" d="M1 0h6v1h-6zM0 1h2v1h-2zM5 1h2v1h-2zM0 2h2v1h-2zM5 2h2v1h-2zM0 3h2v1h-2zM5 3h2v1h-2zM1 4h6v1h-6zM5 5h2v1h-2zM1 6h5v1h-5zM9 0h5v1h-5zM8 1h2v1h-2zM13 1h2v1h-2zM8 2h7v1h-7zM8 3h2v1h-2zM9 4h5v1h-5zM16 0h6v1h-6zM16 1h2v1h-2zM21 1h2v1h-2zM16 2h2v1h-2zM21 2h2v1h-2zM16 3h2v1h-2zM21 3h2v1h-2zM16 4h2v1h-2zM21 4h2v1h-2zM24 0h2v1h-2zM29 0h2v1h-2zM24 1h2v1h-2zM29 1h2v1h-2zM24 2h2v1h-2zM29 2h2v1h-2zM25 3h2v1h-2zM28 3h2v1h-2zM26 4h3v1h-3z"/>
+          <path class="cursor" fill="#7effcb" d="M33 4h6v1h-6z"/>
+        </svg></h1>
+        <p>Turn GitHub variables and secrets<br>into a single <code>.env</code> file.</p>
       </div>
     </div>
-  </section>
 
-  <!-- ===================================================================
-       COMMENTS — giscus (GitHub Discussions). TODO(spa): wire repo id/category.
-       =================================================================== -->
-  <footer class="site" id="comments">
-    <p>
-      genv is open source — <a href="https://github.com/kindkitchen/genv">kindkitchen/genv</a>.
-      Engine: <a href="https://jsr.io/@kindkitchen/genv"><code>jsr:@kindkitchen/genv</code></a>.
-    </p>
-    <!-- TODO(spa): giscus <script> embed -->
+    <section class="wrap" id="playground" aria-labelledby="play-h">
+      <div class="bar heading">
+        <h2 id="play-h"><button type="button" id="play_toggle" aria-controls="board" aria-expanded="true"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Playground<svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></button></h2>
+        <button class="reset" type="button" id="reset"><svg class="icon" aria-hidden="true"><use href="#reset-icon"/></svg>Reset demo</button>
+      </div>
+      <noscript>Enable JavaScript to try the playground. The documentation is below.</noscript>
+      <div class="board" id="board">
+        <section class="panel" id="config" aria-labelledby="repo-h">
+          <div class="bar head">
+            <h3 id="repo-h"><svg class="icon" aria-hidden="true"><use href="#folder"/></svg>Repository</h3>
+            <span class="badge">Inputs</span>
+          </div>
+          <div class="group">
+            <div class="bar">
+              <h4><svg class="icon" aria-hidden="true"><use href="#box"/></svg>Variables</h4>
+              <button class="add" type="button" data-add="vars"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>New variable</button>
+            </div>
+            <ul id="vars_list"></ul>
+          </div>
+          <div class="group">
+            <div class="bar">
+              <h4><svg class="icon" aria-hidden="true"><use href="#key"/></svg>Secrets</h4>
+              <button class="add" type="button" data-add="secrets"><svg class="icon" aria-hidden="true"><use href="#plus"/></svg>New secret</button>
+            </div>
+            <ul id="secrets_list"></ul>
+          </div>
+          <details id="settings">
+            <summary><svg class="icon" aria-hidden="true"><use href="#sliders"/></svg>Action options <span id="option_count"></span><svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
+            <div id="opts"></div>
+          </details>
+          <div class="tip" id="guide">
+            <svg class="icon" aria-hidden="true"><use href="#star"/></svg>
+            <div><p id="tip"></p><button id="try" type="button"></button></div>
+          </div>
+          <p class="safety">Use sample values only. The preview shows secrets in plain text.</p>
+        </section>
+
+        <div class="outputs">
+          <section class="panel result" aria-labelledby="out-h">
+            <div class="bar head">
+              <h3 id="out-h"><svg class="icon" aria-hidden="true"><use href="#terminal"/></svg>Generated .env</h3>
+              <span class="live" id="live">Live</span>
+              <button class="copy" type="button" data-copy="output" aria-label="Copy .env"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+            <div id="error" role="alert"></div>
+            <pre id="output" class="out" tabindex="0" aria-label="Resolved environment"></pre>
+          </section>
+          <section class="panel" aria-labelledby="workflow-h">
+            <div class="bar head">
+              <h3 id="workflow-h"><svg class="icon" aria-hidden="true"><use href="#workflow"/></svg>Workflow</h3>
+              <button class="copy" type="button" data-copy="yaml" aria-label="Copy workflow"><svg class="icon" aria-hidden="true"><use href="#copy"/></svg><span>Copy</span></button>
+            </div>
+            <pre id="yaml" class="out" tabindex="0" aria-label="GitHub Actions workflow"></pre>
+          </section>
+          <div id="notice" role="status"></div>
+        </div>
+      </div>
+    </section>
+
+    <dialog id="kv_dialog" aria-labelledby="dlg_title">
+      <form id="kv_form">
+        <h3 id="dlg_title">New variable</h3>
+        <label for="dlg_name">Name</label>
+        <input id="dlg_name" type="text" spellcheck="false" autocomplete="off" placeholder="MY_VARIABLE" autofocus>
+        <label for="dlg_value">Value</label>
+        <textarea id="dlg_value" spellcheck="false" rows="4" placeholder="Sample value only"></textarea>
+        <div id="dlg_err" role="alert"></div>
+        <div class="actions">
+          <button type="button" id="dlg_cancel">Cancel</button>
+          <button type="submit" class="primary" id="dlg_save">Save</button>
+        </div>
+      </form>
+    </dialog>
+
+    <section id="docs" class="wrap" aria-labelledby="docs-h">
+      <h2 id="docs-h"><svg class="icon" aria-hidden="true"><use href="#book"/></svg>Documentation</h2>
+      <div class="panel docs">
+        <h3>From repository settings to a file</h3>
+        <p>Set variables and secrets in your repository’s Actions settings. Copy the workflow above into
+          <code>.github/workflows/genv.yml</code>. Run your app in the same job, after genv.
+          Change a value in Settings and rerun the job without editing the workflow.</p>
+        <p>Limit what you pass to the action. Select only the keys your app needs.
+          Never print the generated file or upload it as a public artifact.</p>
+        <h3>Merge order</h3>
+        <p>The action appends to <code>dotenv_path</code> in five steps. The preview shows the resolved result
+          for readers that use the last value of a repeated key. The file itself can contain duplicates.</p>
+        <ol>
+          <li><b>Variable blocks.</b> Inline the contents of variables matching <code>content_from_vars_include_pattern</code>.</li>
+          <li><b>Variables.</b> Append matching key-value pairs. Exclude block names here to avoid writing them twice.</li>
+          <li><b>Secret blocks.</b> Inline values selected by <code>content_from_secrets_include_pattern</code>.</li>
+          <li><b>Secrets.</b> Append matching secret pairs. For pairs, an exclude pattern always wins over an include pattern.</li>
+          <li><b>Literal content.</b> Append <code>dotenv_content</code> last.</li>
+        </ol>
+        <details id="reference">
+          <summary>Full input reference <svg class="icon" aria-hidden="true"><use href="#chevron"/></svg></summary>
+          <div class="spec-wrap" tabindex="0" role="region" aria-label="Action inputs">
+            <!-- GENERATED:action-inputs:start -->
+            <table class="spec">
+              <thead><tr><th>Input</th><th>Description</th><th>Default</th></tr></thead>
+              <tbody>
+                <tr><td><code>vars_obj</code></td><td>Repository variables as a JSON object, for example toJson(vars).</td><td><code>{}</code></td></tr>
+                <tr><td><code>secrets_obj</code></td><td>Secrets as a JSON object. Only pass keys the job needs.</td><td><code>{}</code></td></tr>
+                <tr><td><code>dotenv_path</code></td><td>File path to append to, relative to the runner’s working directory.</td><td><code>./.env</code></td></tr>
+                <tr><td><code>dotenv_content</code></td><td>Literal lines to append after all variables and secrets.</td><td><em>—</em></td></tr>
+                <tr><td><code>vars_include_pattern</code></td><td>Include variable names matching this regular expression.</td><td><code>.*</code></td></tr>
+                <tr><td><code>vars_exclude_pattern</code></td><td>Omit matching variable names, even if the include pattern matches.</td><td><code>NOTING_this_is_hardcoded_impossible_pattern{10}</code></td></tr>
+                <tr><td><code>secrets_include_pattern</code></td><td>Include secret names matching this regular expression.</td><td><code>.*</code></td></tr>
+                <tr><td><code>secrets_exclude_pattern</code></td><td>Omit matching secret names, even if the include pattern matches.</td><td><code>NOTING_this_is_hardcoded_impossible_pattern{10}</code></td></tr>
+                <tr><td><code>content_from_vars_include_pattern</code></td><td>Insert the values of matching variables as raw dotenv blocks before variable pairs.</td><td><em>—</em></td></tr>
+                <tr><td><code>content_from_secrets_include_pattern</code></td><td>Insert the values of matching secrets as raw dotenv blocks before secret pairs.</td><td><em>—</em></td></tr>
+              </tbody>
+            </table>
+            <!-- GENERATED:action-inputs:end -->
+          </div>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap bar">
+    <a href="https://github.com/kindkitchen/genv">kindkitchen/genv ↗</a>
+    <a href="https://jsr.io/@kindkitchen/genv">Merge engine ↗</a>
+    <a href="#top">Back to top ↑</a>
   </footer>
 
-</div>
-
 <script type="module">
-  import { genv } from "https://esm.sh/jsr/@kindkitchen/genv@0.1.0";
+/* Browser bundle of jsr:@kindkitchen/genv@0.1.0, kept local so demo inputs never reach a third-party script.
+MIT License
 
-  // The published action tag this fragment points at (mirrors README usage).
-  const VERSION = "v1.0.1";
-  // action.yml default for *_exclude: a sentinel that matches no real key.
-  const IMPOSSIBLE = "NOTING_this_is_hardcoded_impossible_pattern{10}";
+Copyright (c) 2026 kindkitchen
 
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// deno:https://jsr.io/@kindkitchen/genv/0.1.0/env-file.ts
+function parse(text) {
+  const out = {};
+  for (const raw_line of text.split("\n")) {
+    const line = raw_line.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq === -1) continue;
+    let key = line.slice(0, eq).trim();
+    if (key.startsWith("export ")) key = key.slice("export ".length).trim();
+    if (key === "") continue;
+    out[key] = parse_value(line.slice(eq + 1).trim());
+  }
+  return out;
+}
+function parse_value(value) {
+  if (value.length >= 2) {
+    const quote = value[0];
+    if ((quote === '"' || quote === "'") && value.at(-1) === quote) {
+      const inner = value.slice(1, -1);
+      if (quote === "'") return inner;
+      return inner.replace(/\\([\\nrt"])/g, (_, c) => {
+        return c === "n" ? "\n" : c === "r" ? "\r" : c === "t" ? "	" : c;
+      });
+    }
+  }
+  return value;
+}
+function stringify(obj) {
+  let out = "";
+  for (const [key, value] of Object.entries(obj)) {
+    out += `${key}=${render_value(value)}
+`;
+  }
+  return out;
+}
+function render_value(value) {
+  if (value !== "" && !/[\s"'\\#]/.test(value)) return value;
+  const escaped = value.replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t");
+  return `"${escaped}"`;
+}
+
+// deno:https://jsr.io/@kindkitchen/genv/0.1.0/merge.ts
+function content(env_content) {
+  return {
+    env_content
+  };
+}
+function is_content(value) {
+  return typeof value === "object" && value !== null && "env_content" in value;
+}
+function merge(sources) {
+  const out = {};
+  for (const source of sources) {
+    for (const [key, value] of Object.entries(source)) {
+      if (is_content(value)) {
+        for (const [k, v] of Object.entries(parse(value.env_content))) {
+          out[k] = v;
+        }
+      } else {
+        out[key] = value;
+      }
+    }
+  }
+  return out;
+}
+
+// deno:https://jsr.io/@kindkitchen/genv/0.1.0/filter.ts
+function to_regexp(pattern) {
+  if (pattern === void 0) return void 0;
+  return typeof pattern === "string" ? new RegExp(pattern) : pattern;
+}
+function filter(source, spec = {}) {
+  const include = to_regexp(spec.include);
+  const exclude = to_regexp(spec.exclude);
+  const as_content = to_regexp(spec.content);
+  const out = {};
+  for (const [key, value] of Object.entries(source)) {
+    if (include && !include.test(key)) continue;
+    if (exclude && exclude.test(key)) continue;
+    out[key] = as_content && as_content.test(key) ? content(value) : value;
+  }
+  return out;
+}
+
+// deno:https://jsr.io/@kindkitchen/genv/0.1.0/genv.ts
+function merge_sources(sources) {
+  const prepared = sources.map(({ data, ...spec }) => {
+    const obj = typeof data === "string" ? parse(data) : data;
+    return filter(obj, spec);
+  });
+  return merge(prepared);
+}
+function genv(sources) {
+  return stringify(merge_sources(sources));
+}
   const $ = (id) => document.getElementById(id);
-
-  // --- left-side state: repository vars/secrets, like GitHub settings ---------
-  let vars = [
-    { name: "PORT", value: "3000" },
-    { name: "CONFIG", value: "DB=postgres\nDB_PORT=5432" },
-  ];
-  let secrets = [
-    { name: "API_KEY", value: "s3cr3t" },
-  ];
-
-  // Guided invite lifecycle, in two chained phases. Each runs the looping guide
-  // composition pointing at one option's checkbox; accepting that option
-  // completes the phase with one-time rainbow rings, then the next phase starts.
-  //   phase 0 -> content_from_vars_include_pattern (inline CONFIG as content)
-  //   phase 1 -> vars_exclude_pattern (drop the now-redundant literal CONFIG=…)
-  // Editing/removing the CONFIG var ends the whole sequence early (no rainbow).
-  const INVITE_PHASES = [
-    { optKey: "content_from_vars_include_pattern", envMode: "lead" },
-    { optKey: "vars_exclude_pattern", envMode: "all" },
-  ];
-  let invite_phase = 0;        // index into INVITE_PHASES; === length when done
-  let invite_active = true;    // the looping guide composition is running
-  let pending_rainbow = null;  // { yamlKey, envMode } the next render should draw
-  const current_invite_opt = () => (invite_active ? INVITE_PHASES[invite_phase].optKey : null);
-
-  // Action options. Each is collapsed until expanded, then exposes an input
-  // pre-filled with the action.yml default. Order mirrors the README example.
+  // This is the exact exclude default from action.yml.
+  const IMPOSSIBLE = "NOTING_this_is_hardcoded_impossible_pattern{10}";
+  const vars = [];
+  const secrets = [];
   const OPTIONS = [
-    { key: "dotenv_path", hint: "output file path", def: "./.env" },
-    { key: "content_from_vars_include_pattern", hint: "regex — inline matching var values as raw content", def: "", init: "CONFIG", open: true },
-    { key: "vars_include_pattern", hint: "regex", def: ".*" },
-    { key: "vars_exclude_pattern", hint: "regex — overrides include on conflict", def: IMPOSSIBLE, init: "CONFIG" },
-    { key: "content_from_secrets_include_pattern", hint: "regex — inline matching secret values as raw content", def: "" },
-    { key: "secrets_include_pattern", hint: "regex", def: ".*" },
-    { key: "secrets_exclude_pattern", hint: "regex — overrides include on conflict", def: IMPOSSIBLE },
-    { key: "dotenv_content", hint: "literal block, appended last", def: "", multiline: true },
+    { key: "dotenv_path", hint: "Write to this path on the runner.", def: "./.env" },
+    { key: "content_from_vars_include_pattern", hint: "Inline matching variables as file contents.", def: "", init: "^CONFIG$" },
+    { key: "vars_include_pattern", hint: "Keep these variable names.", def: ".*" },
+    { key: "vars_exclude_pattern", hint: "Skip these variable names.", def: IMPOSSIBLE, init: "^CONFIG$" },
+    { key: "content_from_secrets_include_pattern", hint: "Inline matching secrets as file contents.", def: "" },
+    { key: "secrets_include_pattern", hint: "Keep these secret names.", def: ".*" },
+    { key: "secrets_exclude_pattern", hint: "Skip these secret names.", def: IMPOSSIBLE, init: "^GITHUB_" },
+    { key: "dotenv_content", hint: "Add literal lines last.", def: "", multiline: true }
   ];
-  const opt_def = Object.fromEntries(OPTIONS.map((o) => [o.key, o.def]));
-  // An option takes effect only when its checkbox is on; otherwise the doc
-  // default applies and the option is omitted from the workflow fragment.
-  const opt_on = (key) => $("chk_" + key).checked;
-  const opt_raw = (key) => $("opt_" + key).value;
-  const opt_val = (key) => (opt_on(key) ? opt_raw(key) : opt_def[key]);
-
-  const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
-  const to_obj = (rows) => Object.fromEntries(rows.map((r) => [r.name, r.value]));
+  const defaults = Object.fromEntries(OPTIONS.map(o => [o.key, o.def]));
+  const opt_on = key => $("chk_" + key).checked;
+  const opt_val = key => opt_on(key) ? $("opt_" + key).value : defaults[key];
+  const esc = text => text.replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const to_obj = rows => Object.fromEntries(rows.map(row => [row.name, row.value]));
 
   // --- engine wiring: 5 ordered action steps -> engine sources ---------------
   function sources_for() {
@@ -738,14 +587,13 @@
     const cfs = opt_val("content_from_secrets_include_pattern");
     const out = [];
     if (cfv) out.push({ data: v, include: cfv, content: cfv });
-    out.push({ data: v, include: opt_val("vars_include_pattern") || ".*", exclude: opt_val("vars_exclude_pattern") || IMPOSSIBLE });
+    out.push({ data: v, include: opt_val("vars_include_pattern"), exclude: opt_val("vars_exclude_pattern") });
     if (cfs) out.push({ data: s, include: cfs, content: cfs });
-    out.push({ data: s, include: opt_val("secrets_include_pattern") || ".*", exclude: opt_val("secrets_exclude_pattern") || IMPOSSIBLE });
+    out.push({ data: s, include: opt_val("secrets_include_pattern"), exclude: opt_val("secrets_exclude_pattern") });
     out.push({ data: opt_val("dotenv_content") || "" });
     return out;
   }
 
-  // --- syntax highlighting (lightweight, emits escaped <span>s) ---------------
   const HL = {
     key: (t) => `<span class="hl-key">${esc(t)}</span>`,
     str: (t) => `<span class="hl-str">${esc(t)}</span>`,
@@ -760,331 +608,109 @@
     const m = line.match(/^([A-Za-z_][A-Za-z0-9_]*)(=)([\s\S]*)$/);
     if (!m) return esc(line);
     const v = m[3];
-    const vh = /^(".*"|'.*')$/.test(v) ? HL.str(v) : esc(v);
+    const vh = /^(".*"|'.*')$/.test(v) ? HL.str(v) : HL.str(v);
     return HL.key(m[1]) + HL.punct(m[2]) + vh;
   }
 
-  // How many leading lines of the generated .env are inlined content_from_vars
-  // values — the block the rainbow ring should hug. 0 when the option is off.
-  function content_block_lines(env) {
-    const cfv = opt_val("content_from_vars_include_pattern");
-    if (!cfv) return 0;
-    let re; try { re = new RegExp(cfv); } catch (e) { return 0; }
-    const matched = vars.filter((v) => re.test(v.name));
-    if (!matched.length) return 0;
-    const block = matched.map((v) => v.value).join("\n");
-    if (!env.startsWith(block)) return 0;
-    return block.split("\n").length;
-  }
-
-  // The content var's name (a multi-line value). While the invite is live its
-  // value is the guide's .env anchor — off (the invite default) it lands as a
-  // single escaped string, exactly what the tip fixes.
-  function invite_content_key() {
-    if (!invite_active) return null;
-    const cvar = vars.find((v) => v.value.includes("\n"));
-    return cvar ? cvar.name : null;
-  }
-
-  // Render the .env. `lead` wraps the inlined content block for the one-time
-  // rainbow ring; `anchorKey` tags that var's value so the guide can target it.
-  function hl_dotenv(text, opts) {
-    opts = opts || {};
-    const anchorKey = opts.anchorKey || null;
-    const lines = text.split("\n").map((line) => {
-      const m = !/^\s*#/.test(line) && line.match(/^([A-Za-z_][A-Za-z0-9_]*)(=)([\s\S]*)$/);
-      if (m && anchorKey && m[1] === anchorKey) {
-        const v = m[3];
-        const vh = /^(".*"|'.*')$/.test(v) ? HL.str(v) : esc(v);
-        return HL.key(m[1]) + HL.punct(m[2]) + `<span id="env_content_anchor">${vh}</span>`;
-      }
-      return hl_dotenv_line(line);
-    });
-    if (opts.wrapAll) { // rainbow around the whole, now-clean .env (phase 1)
-      return `<span id="rb_env_host" class="rb-host">${lines.join("\n")}</span>`;
-    }
-    if (opts.lead > 0 && opts.lead <= lines.length) { // rainbow around the inlined block (phase 0)
-      const head = lines.slice(0, opts.lead).join("\n");
-      const tail = lines.slice(opts.lead).join("\n");
-      return `<span id="rb_env_host" class="rb-host">${head}</span>` + (tail ? "\n" + tail : "");
-    }
-    return lines.join("\n");
-  }
-
-  // --- yaml fragment: action usage that mirrors the current config ------------
-  // Real workflow-step indentation: `- uses` at 0, `with:` at 2, its keys at 4,
-  // a block scalar's content at 6.
-  function yaml_value_html(v) {
-    if (v.startsWith("${{")) return HL.expr(v);     // github expression, unquoted
-    return HL.str(JSON.stringify(v));               // safe double-quoted scalar
-  }
-
+  // Keep the copied workflow independent of the demo values.
   function build_yaml() {
-    const items = [];
-    if (opt_on("dotenv_path")) items.push(["dotenv_path", opt_raw("dotenv_path")]);
-    if (vars.length) items.push(["vars_obj", "${{ toJson(vars) }}"]);
-    if (secrets.length) items.push(["secrets_obj", "${{ toJson(secrets) }}"]);
-    for (const key of [
-      "content_from_vars_include_pattern", "vars_include_pattern", "vars_exclude_pattern",
-      "content_from_secrets_include_pattern", "secrets_include_pattern", "secrets_exclude_pattern",
-    ]) {
-      if (opt_on(key)) items.push([key, opt_raw(key)]);
-    }
-    const dc = opt_on("dotenv_content") ? opt_raw("dotenv_content") : "";
-
-    // Muted scaffolding (black/white) frames the genv step so the fragment reads
-    // as a full workflow; the genv step keeps its colors as the focus, and the
-    // downstream deploy step consuming the generated .env is marked as the goal.
     const lines = [
-      HL.dim("name: deploy"),
+      HL.dim("name: Generate environment"),
       HL.dim("on: push"),
       HL.dim("jobs:"),
-      HL.dim("  deploy:"),
+      HL.dim("  build:"),
       HL.dim("    runs-on: ubuntu-latest"),
       HL.dim("    steps:"),
-      "      " + HL.punct("- ") + HL.key("uses") + HL.punct(":") + " " + HL.str("kindkitchen/genv@" + VERSION),
+      "      - " + HL.key("uses") + ": " + HL.str("kindkitchen/genv@" + $("version").textContent)
     ];
-    if (items.length || dc) {
-      lines.push("        " + HL.key("with") + HL.punct(":"));
-      for (const [k, v] of items) {
-        let body = HL.key(k) + HL.punct(":") + " " + yaml_value_html(v);
-        // one-time rainbow target: hug just the freshly-accepted option line
-        if (pending_rainbow && k === pending_rainbow.yamlKey) {
-          body = `<span id="rb_yaml_host" class="rb-host">${body}</span>`;
-        }
-        lines.push("          " + body);
-      }
-      if (dc) {
-        lines.push("          " + HL.key("dotenv_content") + HL.punct(":") + " " + HL.punct("|"));
-        for (const l of dc.replace(/\n$/, "").split("\n")) lines.push("            " + esc(l));
-      }
+    const items = [];
+    if (vars.length) items.push(["vars_obj", HL.expr("${{ toJson(vars) }}")]);
+    if (secrets.length) items.push(["secrets_obj", HL.expr("${{ toJson(secrets) }}")]);
+    for (const {key} of OPTIONS) {
+      if (opt_on(key)) items.push([key, HL.str(JSON.stringify(opt_val(key)))]);
     }
-    lines.push("      " + HL.dim("- name: deploy"));
-    lines.push(
-      "        " + HL.dim("run: ") + "deno run " +
-      `<span class="goal">--env-file=.env` +
-      `<svg class="goal-line" viewBox="0 0 120 14" aria-hidden="true"><path d="M3 9 C28 3 46 12 64 7 C82 2 100 11 117 6"/></svg>` +
-      `</span>  ` + HL.comment("# the .env genv generated above"),
-    );
-    return lines.join("\n");
+    if (items.length) lines.push("        " + HL.key("with") + ":");
+    for (const [key, value] of items) lines.push("          " + HL.key(key) + ": " + value);
+    return lines;
   }
 
-  // --- rendering -------------------------------------------------------------
+  function show_lines(id, lines) {
+    $(id).innerHTML = lines.map((line, i) =>
+      '<span class="line" data-line="' + (i + 1) + '">' + line + '</span>'
+    ).join("\n");
+  }
+
   function render_list(kind) {
     const rows = kind === "vars" ? vars : secrets;
-    const masked = kind === "secrets";
-    const akey = kind === "vars" ? invite_content_key() : null; // CONFIG row = guide anchor
-    $(kind + "_list").innerHTML = rows.map((r, idx) => {
-      // show real var values verbatim, including multi-line content, so the
-      // "value is a whole file fragment" intent is obvious. secrets stay masked.
-      const multi = !masked && r.value.includes("\n");
-      const val = masked ? "••••••••" : esc(r.value);
-      const cls = multi ? "kv-val kv-multiline" : "kv-val";
-      const anchor = akey && r.name === akey ? ` id="var_content_anchor"` : "";
-      return `<li class="kv-row"${anchor}>` +
-        `<div class="kv-main"><span class="kv-name">${esc(r.name)}</span><span class="${cls}">${val}</span></div>` +
-        `<div class="kv-actions"><button type="button" data-edit="${kind}:${idx}">Edit</button>` +
-        `<button type="button" data-del="${kind}:${idx}">Remove</button></div></li>`;
-    }).join("");
+    $(kind + "_list").innerHTML = rows.map(({name, value}, i) => {
+      const field = kind === "secrets" ? "••••••••" : esc(value);
+      return `<li class="row"><code>${esc(name)}</code><span class="value">${field}</span>
+        <div class="actions">
+          <button type="button" class="icon-btn" data-edit="${kind}:${i}" aria-label="Edit ${name}"><svg class="icon" aria-hidden="true"><use href="#edit"/></svg></button>
+          <button type="button" class="icon-btn" data-del="${kind}:${i}" aria-label="Remove ${name}"><svg class="icon" aria-hidden="true"><use href="#remove"/></svg></button>
+        </div></li>`;
+    }).join("") || '<li class="empty">No entries yet</li>';
+  }
+
+  function guide() {
+    const inline = "content_from_vars_include_pattern";
+    const exclude = "vars_exclude_pattern";
+    const is_sample = vars.some(row => row.name === "CONFIG" && row.value.includes("\n"));
+    const expanded = opt_on(inline) && opt_val(inline) === "^CONFIG$";
+    $("guide").hidden = !is_sample || (opt_on(inline) && !expanded) || (expanded && opt_on(exclude));
+    $("tip").textContent = expanded
+      ? "Now remove the original CONFIG entry and keep its two lines."
+      : "CONFIG holds a whole block. Try splitting it into separate keys.";
+    $("try").textContent = expanded ? "Exclude CONFIG →" : "Expand CONFIG →";
+    $("try").onclick = () => {
+      const key = expanded ? exclude : inline;
+      $("chk_" + key).checked = true;
+      $("opt_" + key).value = "^CONFIG$";
+      render();
+      if ($("guide").hidden) $("settings").querySelector("summary").focus({preventScroll: true});
+    };
   }
 
   function render() {
-    let env;
-    try { env = genv(sources_for()); }
-    catch (e) { $("error").textContent = e.message; return; }
-    $("error").textContent = "";
-    const envMode = pending_rainbow ? pending_rainbow.envMode : null;
-    const lead = envMode === "lead" ? content_block_lines(env || "") : 0;
-    $("output").innerHTML = hl_dotenv(env || "(empty)",
-      { lead, wrapAll: envMode === "all", anchorKey: invite_content_key() });
-    $("yaml").innerHTML = build_yaml();
-    // reflect each option's on/off effect: disable inert inputs, mark active
-    for (const o of OPTIONS) {
-      const on = opt_on(o.key);
-      const inp = $("opt_" + o.key);
-      inp.disabled = !on;
-      const det = inp.closest(".opt");
-      if (on) det.setAttribute("data-active", "");
-      else det.removeAttribute("data-active");
+    const active = OPTIONS.filter(o => opt_on(o.key));
+    $("option_count").textContent = active.length ? active.length + " active" : "";
+    for (const {key} of OPTIONS) $("opt_" + key).disabled = !opt_on(key);
+    guide();
+    let env = "";
+    let error = "";
+    try {
+      if (!opt_val("dotenv_path").trim()) throw new Error("Choose a non-empty output path.");
+      env = genv(sources_for());
+    } catch (e) { error = e.message; }
+    $("error").textContent = error;
+    $("live").hidden = !!error;
+    show_lines("output", env ? env.trimEnd().split("\n").map(hl_dotenv_line) : [HL.dim("(empty)")]);
+    show_lines("yaml", build_yaml());
+    for (const button of document.querySelectorAll("[data-copy]")) {
+      button.disabled = !!error || (button.dataset.copy === "output" && !env);
     }
-    // the markup is now in the DOM — draw the one-time rainbow over it once
-    if (pending_rainbow) {
-      pending_rainbow = null;
-      play_rainbow();
-    }
-    layout_guide(); // re-anchor (or clear) the looping invite composition
   }
 
-  // --- invite guide: one looping hand-drawn composition over the board -------
-  // Phase 0 walks the eye CONFIG var (yellow circle) -> yellow arrow -> the .env
-  // value (red line, drawn right-to-left) -> green arrow -> the option checkbox
-  // (green circle). Phase 1 starts at the red line (no yellow), then the green
-  // arrow + circle. Positions come from measured anchor boxes; sequencing +
-  // looping live in CSS (g-seg* keyframes on a shared 16s cycle).
-
-  const r1 = (n) => Math.round(n * 10) / 10; // tidy 1-decimal coords
-  // stable signed jitter in [-1,1] from a seed — deterministic per position so
-  // the hand-drawn wobble doesn't re-shuffle on every re-render.
-  const jit = (seed, i) => { const s = Math.sin(seed + i * 12.9898) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
-
-  // A wobbly, shaky-hand arrow: drawn through two jittered mid anchors, with a
-  // crippled (lopsided, baked-in) two-stroke head so it draws last, at the tip.
-  function hand_arrow(sx, sy, ex, ey, bow) {
-    const dx = ex - sx, dy = ey - sy;
-    const len = Math.hypot(dx, dy) || 1;
-    const nx = -dy / len, ny = dx / len; // unit perpendicular
-    const sd = sx * 0.6 + sy * 0.4;
-    const at = (t, i) => {
-      const off = Math.sin(Math.PI * t) * bow + jit(sd, i) * 5; // bow + shake
-      return [sx + dx * t + nx * off, sy + dy * t + ny * off];
-    };
-    const p1 = at(0.34, 1), p2 = at(0.68, 2), m = [(p1[0] + p2[0]) / 2, (p1[1] + p2[1]) / 2];
-    let d = `M ${r1(sx)} ${r1(sy)} Q ${r1(p1[0])} ${r1(p1[1])} ${r1(m[0])} ${r1(m[1])}` +
-      ` Q ${r1(p2[0])} ${r1(p2[1])} ${r1(ex)} ${r1(ey)}`;
-    const ang = Math.atan2(ey - p2[1], ex - p2[0]);              // approach tangent
-    const L1 = 10 + jit(sd, 7) * 4, L2 = 10 + jit(sd, 8) * 4;    // uneven wings
-    const s1 = 0.52 + jit(sd, 9) * 0.22, s2 = 0.52 + jit(sd, 10) * 0.22;
-    const w1x = ex - L1 * Math.cos(ang - s1), w1y = ey - L1 * Math.sin(ang - s1);
-    const w2x = ex - L2 * Math.cos(ang + s2), w2y = ey - L2 * Math.sin(ang + s2);
-    return d + ` M ${r1(w1x)} ${r1(w1y)} L ${r1(ex)} ${r1(ey)} L ${r1(w2x)} ${r1(w2y)}`;
-  }
-
-  // Shaky right-to-left underline (starts at the right), wandering off the line.
-  function hand_underline(x0, x1, y) {
-    const w = x1 - x0, sd = x0 + y;
-    const P = (t, i) => [x0 + w * t, y + jit(sd, i) * 4 + Math.sin(t * 6.3) * 2];
-    const p = [P(1, 1), P(0.66, 2), P(0.33, 3), P(0, 4)]; // right -> left
-    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const m1 = mid(p[1], p[2]);
-    return `M ${r1(p[0][0])} ${r1(p[0][1])} Q ${r1(p[1][0])} ${r1(p[1][1])} ${r1(m1[0])} ${r1(m1[1])}` +
-      ` Q ${r1(p[2][0])} ${r1(p[2][1])} ${r1(p[3][0])} ${r1(p[3][1])}`;
-  }
-
-  // A wonky, hand-drawn squircle loop through jittered points around a box —
-  // square-ish (so it frames content, not cuts it) but lopsided and crippled,
-  // smoothed via quadratics with a small overshoot at the close.
-  function wobbly_loop(cx, cy, rx, ry, sd) {
-    const N = 11, squ = 1.7, pts = [];
-    for (let i = 0; i < N; i++) {
-      const ang = (i / N) * Math.PI * 2 - Math.PI / 2;
-      let px = Math.cos(ang), py = Math.sin(ang);
-      px = Math.sign(px) * Math.pow(Math.abs(px), 1 / squ); // squarify corners
-      py = Math.sign(py) * Math.pow(Math.abs(py), 1 / squ);
-      const jr = 1 + jit(sd, i) * 0.16;                     // radius wobble
-      pts.push([cx + px * rx * jr + jit(sd, i + 31) * 3.2, cy + py * ry * jr + jit(sd, i + 61) * 3.2]);
-    }
-    const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-    const m0 = mid(pts[N - 1], pts[0]);
-    let d = `M ${r1(m0[0])} ${r1(m0[1])}`;
-    for (let i = 0; i < N; i++) {
-      const cur = pts[i], m = mid(cur, pts[(i + 1) % N]);
-      d += ` Q ${r1(cur[0])} ${r1(cur[1])} ${r1(m[0])} ${r1(m[1])}`;
-    }
-    const o = mid(pts[0], pts[1]); // overshoot past the start
-    return d + ` Q ${r1(pts[0][0])} ${r1(pts[0][1])} ${r1(o[0])} ${r1(o[1])}`;
-  }
-
-  function sketch_rect(bx, by, bw, bh, pad) {
-    return wobbly_loop(bx + bw / 2, by + bh / 2, bw / 2 + pad, bh / 2 + pad, bx * 0.3 + by * 0.7 + bw);
-  }
-
-  // Build the composition SVG from the three anchor boxes (board coordinates).
-  // phase 0 = full sequence; phase 1 = start at the red line (no yellow).
-  function build_guide_svg(a, b, c, phase) {
-    const P = (cls, slot, d) => `<path class="${cls} ${slot}" pathLength="100" d="${d}"/>`;
-    const red = hand_underline(b.x, b.x + b.w, b.y + b.h + 5);
-    const gArrow = hand_arrow(b.cx, b.y + b.h + 9, c.x + c.w + 11, c.cy, 44);
-    const gCircle = sketch_rect(c.x, c.y, c.w, c.h, 9, 9);
-    if (phase === 0) {
-      return P("gk-ycircle", "gt1", sketch_rect(a.x, a.y, a.w, a.h, 7, 13)) +
-        P("gk-yarrow", "gt2", hand_arrow(a.x + a.w + 4, a.cy, b.x - 12, b.cy, -36)) +
-        P("gk-redline", "gt3", red) +
-        P("gk-garrow", "gt4", gArrow) +
-        P("gk-gcircle", "gt5", gCircle);
-    }
-    return P("gk-redline", "gt1", red) +
-      P("gk-garrow", "gt2", gArrow) +
-      P("gk-gcircle", "gt3", gCircle);
-  }
-
-  // Measure anchors relative to the board and (re)draw the guide, or clear it
-  // when the invite is over / any anchor is missing (e.g. playground collapsed).
-  function layout_guide() {
-    const svg = $("guide");
-    if (!svg) return;
-    const board = svg.parentElement;
-    const opt = current_invite_opt(); // the phase's checkbox is the green-circle target
-    const A = $("var_content_anchor"), B = $("env_content_anchor"), C = opt && $("chk_" + opt);
-    if (!invite_active || !A || !B || !C || !board.clientWidth) { svg.innerHTML = ""; return; }
-    const br = board.getBoundingClientRect();
-    const rel = (el) => {
-      const r = el.getBoundingClientRect();
-      const x = r.left - br.left, y = r.top - br.top;
-      return { x, y, w: r.width, h: r.height, cx: x + r.width / 2, cy: y + r.height / 2 };
-    };
-    svg.setAttribute("viewBox", `0 0 ${Math.round(br.width)} ${Math.round(br.height)}`);
-    svg.innerHTML = build_guide_svg(rel(A), rel(B), rel(C), invite_phase);
-  }
-
-  // Self-contained rainbow ring; the gradient id is unique per instance so two
-  // rings can coexist. preserveAspectRatio="none" stretches it to hug the box.
-  function rainbow_svg(gid) {
-    return `<svg class="rb-ring" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">` +
-      `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="0">` +
-      `<stop offset="0" stop-color="#ff3b30"/><stop offset=".2" stop-color="#ff9500"/>` +
-      `<stop offset=".4" stop-color="#ffcc00"/><stop offset=".6" stop-color="#34c759"/>` +
-      `<stop offset=".8" stop-color="#0a84ff"/><stop offset="1" stop-color="#bf5af2"/>` +
-      `</linearGradient></defs>` +
-      `<path d="M50 7 C24 6 8 24 9 50 C10 77 30 95 52 93 C77 91 93 72 91 47 C89 23 70 8 46 9" stroke="url(#${gid})"/>` +
-      `</svg>`;
-  }
-
-  // Draw the one-time rings around the freshly-appeared yaml line and .env
-  // content block, then remove them after the draw + fade finishes.
-  function play_rainbow() {
-    let n = 0;
-    for (const id of ["rb_yaml_host", "rb_env_host"]) {
-      const host = $(id);
-      if (host) host.insertAdjacentHTML("beforeend", rainbow_svg("rbg_" + (n++)));
-    }
-    setTimeout(() => {
-      for (const r of document.querySelectorAll(".rb-ring")) r.remove();
-    }, 5400);
-  }
-
-  $("opts").innerHTML = OPTIONS.map((o) => {
-    const field = o.multiline
-      ? `<textarea id="opt_${o.key}" spellcheck="false" rows="3"></textarea>`
-      : `<input id="opt_${o.key}" type="text" spellcheck="false" />`;
-    return `<details class="opt"${o.open ? " open" : ""}><summary>` +
-      `<label class="chk-wrap"><input type="checkbox" class="opt-toggle" id="chk_${o.key}" aria-label="toggle ${o.key}" title="toggle this option's effect" /></label>` +
-      `<code>${o.key}</code> <span class="hint">${o.hint}</span></summary>` +
-      `<div class="opt-body">${field}</div></details>`;
+  $("opts").innerHTML = OPTIONS.map(({key, hint, multiline}) => {
+    const field = multiline
+      ? `<textarea rows="3" id="opt_${key}" aria-label="${key}" spellcheck="false"></textarea>`
+      : `<input type="text" id="opt_${key}" aria-label="${key}" spellcheck="false">`;
+    return `<div class="opt"><label><input id="chk_${key}" type="checkbox"><code>${key}</code></label>
+      <small>${hint}</small>${field}</div>`;
   }).join("");
+  $("opts").addEventListener("input", render);
 
-  for (const o of OPTIONS) {
-    const inp = $("opt_" + o.key);
-    inp.value = o.init ?? o.def;
-    inp.addEventListener("input", render);
-
-    const chk = $("chk_" + o.key);
-    chk.checked = !!o.on;
-    chk.closest(".chk-wrap").addEventListener("click", (e) => e.stopPropagation()); // don't toggle <details>
-    chk.addEventListener("change", () => {
-      if (chk.checked) inp.closest(".opt").open = true; // reveal value when enabling
-      // accepting the current phase's tip completes it (rainbow) and advances
-      if (chk.checked && o.key === current_invite_opt()) accept_invite();
-      render();
-    });
-  }
-
-  // Complete the current invite phase: queue its rainbow, then either start the
-  // next phase's guide or finish the sequence.
-  function accept_invite() {
-    const phase = INVITE_PHASES[invite_phase];
-    pending_rainbow = { yamlKey: phase.optKey, envMode: phase.envMode };
-    invite_phase += 1;
-    if (invite_phase >= INVITE_PHASES.length) invite_active = false; // all done
+  function reset_demo() {
+    vars.splice(0, vars.length, { name: "PORT", value: "3000" }, { name: "CONFIG", value: "DB=postgres\nDB_PORT=5432" });
+    secrets.splice(0, secrets.length, { name: "API_KEY", value: "demo_key_42" });
+    for (const {key, init, def} of OPTIONS) {
+      $("chk_" + key).checked = false;
+      $("opt_" + key).value = init ?? def;
+    }
+    $("settings").open = false;
+    render_list("vars");
+    render_list("secrets");
+    render();
   }
 
   // --- add/edit dialog for vars & secrets ------------------------------------
@@ -1093,10 +719,10 @@
 
   function open_dialog(kind, index) {
     editing = { kind, index };
-    const isNew = index === null;
+    const is_new = index === null;
     const noun = kind === "vars" ? "variable" : "secret";
-    $("dlg_title").textContent = (isNew ? "New " : "Edit ") + noun;
-    const row = isNew ? { name: "", value: "" } : (kind === "vars" ? vars : secrets)[index];
+    $("dlg_title").textContent = (is_new ? "New " : "Edit ") + noun;
+    const row = is_new ? { name: "", value: "" } : (kind === "vars" ? vars : secrets)[index];
     $("dlg_name").value = row.name;
     $("dlg_value").value = row.value;
     $("dlg_err").textContent = "";
@@ -1116,12 +742,8 @@
     const rows = editing.kind === "vars" ? vars : secrets;
     const dup = rows.findIndex((r) => r.name === name);
     if (dup !== -1 && dup !== editing.index) { $("dlg_err").textContent = "Name already exists."; return; }
-    // editing the content var (CONFIG) ends the invite — without the rainbow.
-    const touchedContent = editing.kind === "vars" && editing.index !== null &&
-      rows[editing.index] && rows[editing.index].value.includes("\n");
     if (editing.index === null) rows.push({ name, value });
     else rows[editing.index] = { name, value };
-    if (invite_active && touchedContent) invite_active = false;
     dlg.close();
     render_list(editing.kind);
     render();
@@ -1138,42 +760,44 @@
     if (del) {
       const [k, i] = del.dataset.del.split(":");
       const arr = k === "vars" ? vars : secrets;
-      if (invite_active && k === "vars" && arr[+i] && arr[+i].value.includes("\n")) invite_active = false;
       arr.splice(+i, 1);
       render_list(k); render(); return;
     }
-    const copy = e.target.closest("[data-copy]");
-    if (copy) {
-      navigator.clipboard.writeText($(copy.dataset.copy).textContent);
-      const prev = copy.textContent;
-      copy.textContent = "copied!";
-      setTimeout(() => (copy.textContent = prev), 1200);
-    }
   });
 
-  // --- light/dark toggle, persisted; the button shows the active mode ---------
-  const html_el = document.documentElement;
-  function sync_theme() {
-    $("mode_toggle").textContent = html_el.getAttribute("data-mode");
+  let notice_timer;
+  for (const button of document.querySelectorAll("[data-copy]")) {
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText($(button.dataset.copy).textContent + "\n");
+        $("notice").textContent = button.dataset.copy === "yaml" ? "Workflow copied" : ".env copied";
+      } catch {
+        $("notice").textContent = "Clipboard unavailable. Select the text to copy it.";
+      }
+      clearTimeout(notice_timer);
+      notice_timer = setTimeout(() => { $("notice").textContent = ""; }, 2400);
+    });
+  }
+
+  const root = document.documentElement;
+  function set_mode(mode) {
+    root.dataset.mode = mode;
+    $("mode_toggle").setAttribute("aria-pressed", String(mode === "light"));
   }
   $("mode_toggle").addEventListener("click", () => {
-    const next = html_el.getAttribute("data-mode") === "dark" ? "light" : "dark";
-    html_el.setAttribute("data-mode", next);
-    try { localStorage.setItem("genv_mode", next); } catch { /* private mode */ }
-    sync_theme();
+    set_mode(root.dataset.mode === "dark" ? "light" : "dark");
+    try { localStorage.setItem("genv_mode", root.dataset.mode); } catch { /* Optional. */ }
   });
-  sync_theme();
-
-  // --- keep the guide composition anchored as the layout shifts --------------
-  addEventListener("resize", layout_guide);
-  addEventListener("load", layout_guide); // web fonts can resize anchors late
-  $("play_details").addEventListener("toggle", layout_guide); // collapse hides it
-  if (window.ResizeObserver) new ResizeObserver(layout_guide).observe($("config"));
-
-  // --- init ------------------------------------------------------------------
-  render_list("vars");
-  render_list("secrets");
-  render();
+  set_mode(root.dataset.mode);
+  function toggle_playground(open) {
+    $("play_toggle").setAttribute("aria-expanded", String(open));
+    $("board").hidden = !open;
+    $("reset").hidden = !open;
+  }
+  $("play_toggle").addEventListener("click", () => toggle_playground($("board").hidden));
+  document.querySelector('a[href="#playground"]').addEventListener("click", () => toggle_playground(true));
+  $("reset").addEventListener("click", reset_demo);
+  reset_demo();
 </script>
 </body>
 </html>

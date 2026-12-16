@@ -6,34 +6,34 @@ branding:
   color: green
 inputs:
   vars_obj:
-    description: "In most cases may be toJson(vars). Or any other key-value json string"
+    description: "Repository variables as a JSON object, for example toJson(vars)."
     default: "{}"
   secrets_obj:
-    description: "In most cases may be toJson(secrets). Or any other key-value json stringO"
+    description: "Secrets as a JSON object. Only pass keys the job needs."
     default: "{}"
   dotenv_path:
-    description: The path, where generated dotenv file will be placed (the default is ./.env)
+    description: "File path to append to, relative to the runner’s working directory."
     default: ./.env
   dotenv_content:
-    description: The literal content of the dotenv file. Will be placed at the bottom of generated file.
+    description: "Literal lines to append after all variables and secrets."
     default: ""
   vars_include_pattern:
-    description: 'Regex by which the keys from vars will be included. (default: "*")'
+    description: "Include variable names matching this regular expression."
     default: ".*"
   vars_exclude_pattern:
-    description: "Regex by which the keys from vars will not be included. Will override `include_vars_pattern` on conflict. (default: null)"
+    description: "Omit matching variable names, even if the include pattern matches."
     default: "NOTING_this_is_hardcoded_impossible_pattern{10}"
   secrets_include_pattern:
-    description: 'Regex by which the keys from secrets will be included. (default: "*")'
+    description: "Include secret names matching this regular expression."
     default: ".*"
   secrets_exclude_pattern:
-    description: "Regex by which the keys from secrets will not be included. Will override `include_secrets_pattern` on conflict. (default: null)"
+    description: "Omit matching secret names, even if the include pattern matches."
     default: "NOTING_this_is_hardcoded_impossible_pattern{10}"
   content_from_vars_include_pattern:
-    description: "Regex by which the keys from vars will be treated as part of content (many lines with variables) and these contents will be attached. (default: null)"
+    description: "Insert the values of matching variables as raw dotenv blocks before variable pairs."
     default: ""
   content_from_secrets_include_pattern:
-    description: "Regex by which the keys from secrets will be treated as part of content (many lines with variables) and these contents will be attached. (default: null)"
+    description: "Insert the values of matching secrets as raw dotenv blocks before secret pairs."
     default: ""
 
 runs:

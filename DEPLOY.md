@@ -29,8 +29,8 @@ Work on a feature branch (or `dev`). Make the action changes.
 
 - Edit the first line of `VERSION.MD` to the target semver (`# 1.0.2`) and add
   the changelog bullets.
-- Run `just bump` — validates the semver and rewrites the `kindkitchen/genv@v…`
-  refs in `README.md`.
+- Preview with `just bump version`. Run `just bump version --apply` to update
+  the usage examples in `README.md` and the playground. These commands use Nushell.
 
 ### 3. Author the version's e2e
 
